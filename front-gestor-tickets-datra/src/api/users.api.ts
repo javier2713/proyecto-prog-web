@@ -12,16 +12,20 @@ interface ApiResponse<T> {
 
 /* ================================
    Helpers
+   🔒 Normalización única y segura
 ================================ */
 function unwrapResponse<T>(response: any): T {
+  // Backend estándar: { success, data }
   if (response?.data?.data !== undefined) {
     return response.data.data;
   }
 
+  // Fallback directo
   if (response?.data !== undefined) {
     return response.data;
   }
 
+  // Último recurso
   return response;
 }
 
@@ -56,7 +60,8 @@ export const getUsers = async (): Promise<User[]> => {
     '/users',
   );
 
-  return unwrapResponse<User[]>(response);
+  const data = unwrapResponse<User[]>(response);
+  return Array.isArray(data) ? data : [];
 };
 
 /* =====================================================

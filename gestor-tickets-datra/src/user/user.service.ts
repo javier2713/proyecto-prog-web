@@ -8,7 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateSelfUserDto } from './dto/update-self-user.dto';
 import { AdminUpdateUserDto } from './dto/admin-update-user.dto';
-import { Prisma, User, UserRole } from '@prisma/client';
+import { Prisma, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
 @Injectable()
@@ -16,50 +16,39 @@ export class UserService {
   constructor(private readonly prisma: PrismaService) {}
 
   // ======================================================
-  // INTERNAL HELPERS
+  // INTERNAL
   // ======================================================
   private hashPassword(password: string): Promise<string> {
     return bcrypt.hash(password, 10);
   }
 
-  private toUserResponse(user: User) {
-    const { password, ...safeUser } = user;
-
-    // Marca uso intencional para ESLint (NO runtime effect)
-    void password;
-
-    return safeUser;
-  }
-
   // ======================================================
   // CREATE (ADMIN)
   // ======================================================
-  async create(dto: CreateUserDto) {
+  async create(data: CreateUserDto) {
     const existing = await this.prisma.user.findUnique({
-      where: { email: dto.email },
+      where: { email: data.email },
     });
 
     if (existing) {
       throw new BadRequestException('El email ya está registrado');
     }
 
-    const hashedPassword = await this.hashPassword(dto.password);
+    const hashedPassword = await this.hashPassword(data.password);
 
-    const user = await this.prisma.user.create({
+    return this.prisma.user.create({
       data: {
-        name: dto.name,
-        email: dto.email,
+        name: data.name,
+        email: data.email,
         password: hashedPassword,
-        role: dto.role ?? UserRole.TECNICO,
+        role: data.role ?? UserRole.TECNICO,
         active: true,
       },
     });
-
-    return this.toUserResponse(user);
   }
 
   // ======================================================
-  // FIND BY EMAIL (AUTH ONLY)
+  // FIND BY EMAIL (AUTH)
   // ======================================================
   async findByEmail(email: string) {
     return this.prisma.user.findUnique({
@@ -71,13 +60,10 @@ export class UserService {
   // FIND ALL (ADMIN)
   // ======================================================
   async findAll() {
-    const users = await this.prisma.user.findMany({
+    return this.prisma.user.findMany({
       orderBy: { createdAt: 'asc' },
     });
-
-    return users.map((u) => this.toUserResponse(u));
   }
-
   // ======================================================
   // FIND ME (SELF)
   // ======================================================
@@ -90,11 +76,11 @@ export class UserService {
       throw new ForbiddenException('Usuario inactivo o inválido');
     }
 
-    return this.toUserResponse(user);
+    return user;
   }
 
   // ======================================================
-  // FIND ONE (ADMIN)
+  // FIND ONE
   // ======================================================
   async findOne(id: number) {
     const user = await this.prisma.user.findUnique({
@@ -105,13 +91,13 @@ export class UserService {
       throw new NotFoundException(`Usuario con id ${id} no encontrado`);
     }
 
-    return this.toUserResponse(user);
+    return user;
   }
 
   // ======================================================
   // UPDATE SELF (NAME / PASSWORD)
   // ======================================================
-  async updateSelf(userId: number, dto: UpdateSelfUserDto) {
+  async updateSelf(userId: number, data: UpdateSelfUserDto) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
     });
@@ -122,26 +108,24 @@ export class UserService {
 
     const updateData: Prisma.UserUpdateInput = {};
 
-    if (dto.name !== undefined) {
-      updateData.name = dto.name;
+    if (data.name !== undefined) {
+      updateData.name = data.name;
     }
 
-    if (dto.password !== undefined) {
-      updateData.password = await this.hashPassword(dto.password);
+    if (data.password !== undefined) {
+      updateData.password = await this.hashPassword(data.password);
     }
 
-    const updated = await this.prisma.user.update({
+    return this.prisma.user.update({
       where: { id: userId },
       data: updateData,
     });
-
-    return this.toUserResponse(updated);
   }
 
   // ======================================================
   // ADMIN UPDATE (NO PASSWORD)
   // ======================================================
-  async adminUpdate(userId: number, dto: AdminUpdateUserDto) {
+  async adminUpdate(userId: number, data: AdminUpdateUserDto) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
     });
@@ -152,33 +136,31 @@ export class UserService {
 
     const updateData: Prisma.UserUpdateInput = {};
 
-    if (dto.name !== undefined) {
-      updateData.name = dto.name;
+    if (data.name !== undefined) {
+      updateData.name = data.name;
     }
 
-    if (dto.email !== undefined) {
-      updateData.email = dto.email;
+    if (data.email !== undefined) {
+      updateData.email = data.email;
     }
 
-    if (dto.role !== undefined) {
-      updateData.role = dto.role;
+    if (data.role !== undefined) {
+      updateData.role = data.role;
     }
 
-    if (dto.active === false && user.active === true) {
+    if (data.active === false && user.active === true) {
       updateData.active = false;
       updateData.deactivatedAt = new Date();
     }
 
-    if (dto.active === true && user.active === false) {
+    if (data.active === true && user.active === false) {
       updateData.active = true;
       updateData.deactivatedAt = null;
     }
 
-    const updated = await this.prisma.user.update({
+    return this.prisma.user.update({
       where: { id: userId },
       data: updateData,
     });
-
-    return this.toUserResponse(updated);
   }
 }

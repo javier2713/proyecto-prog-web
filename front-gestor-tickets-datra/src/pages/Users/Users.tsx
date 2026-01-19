@@ -46,9 +46,10 @@ export default function Users() {
       setError(null);
 
       const data = await getUsers();
-      setUsers(data);
+      setUsers(Array.isArray(data) ? data : []);
     } catch {
       setError('No fue posible cargar los usuarios');
+      setUsers([]);
     } finally {
       setLoading(false);
     }
@@ -60,14 +61,14 @@ export default function Users() {
 
   /* =============================
      Deactivate user (ADMIN)
-      v2.0.0
+     v2.0.0
   ============================= */
   const handleDeactivate = async (id: number) => {
-    const confirm = window.confirm(
+    const confirmed = window.confirm(
       '¿Desactivar este usuario? No podrá iniciar sesión.',
     );
 
-    if (!confirm) return;
+    if (!confirmed) return;
 
     try {
       await updateUserByAdmin(id, { active: false });
@@ -79,9 +80,11 @@ export default function Users() {
   };
 
   /* =============================
-     Filtro local
+     Filtro local (SAFE)
   ============================= */
-  const filteredUsers = users.filter(u => {
+  const safeUsers = Array.isArray(users) ? users : [];
+
+  const filteredUsers = safeUsers.filter(u => {
     const matchText =
       u.name.toLowerCase().includes(search.toLowerCase()) ||
       u.email.toLowerCase().includes(search.toLowerCase());

@@ -26,45 +26,41 @@ import type { RequestWithUser } from '../types/request-with-user';
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
-  /* ======================================================
-     POST /users
-     Crear usuario (ADMIN)
-  ====================================================== */
+  // ======================================================
+  // POST /users
+  // Crear usuario (ADMIN)
+  // ======================================================
   @Post()
   @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.CREATED)
   async create(@Body() dto: CreateUserDto) {
-    const user = await this.userService.create(dto);
-    return { success: true, data: user };
+    return this.userService.create(dto);
   }
 
-  /* ======================================================
-     GET /users
-     Obtener todos los usuarios (ADMIN)
-  ====================================================== */
+  // ======================================================
+  // GET /users
+  // Obtener todos los usuarios (ADMIN)
+  // ======================================================
   @Get()
   @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.OK)
   async findAll() {
-    const users = await this.userService.findAll();
-    return { success: true, data: users };
+    return this.userService.findAll();
   }
-
-  /* ======================================================
-     GET /users/me
-     Obtener perfil propio (SELF)
-  ====================================================== */
+  // ======================================================
+  // GET /users/me
+  // Obtener perfil propio (SELF)
+  // ======================================================
   @Get('me')
   @HttpCode(HttpStatus.OK)
   async findMe(@Req() req: RequestWithUser) {
-    const user = await this.userService.findMe(req.user.id);
-    return { success: true, data: user };
+    return this.userService.findMe(req.user.id);
   }
 
-  /* ======================================================
-     GET /users/:id
-     ADMIN o el mismo usuario
-  ====================================================== */
+  // ======================================================
+  // GET /users/:id
+  // ADMIN o el mismo usuario
+  // ======================================================
   @Get(':id')
   @HttpCode(HttpStatus.OK)
   async findOne(@Param('id') id: string, @Req() req: RequestWithUser) {
@@ -78,28 +74,26 @@ export class UserController {
       throw new ForbiddenException('No tienes permiso para ver este usuario');
     }
 
-    const user = await this.userService.findOne(userId);
-    return { success: true, data: user };
+    return this.userService.findOne(userId);
   }
 
-  /* ======================================================
-     PATCH /users/me
-     Actualizar datos propios (SELF)
-  ====================================================== */
+  // ======================================================
+  // PATCH /users/me
+  // Actualizar datos propios (SELF)
+  // ======================================================
   @Patch('me')
   @HttpCode(HttpStatus.OK)
   async updateSelf(
     @Req() req: RequestWithUser,
     @Body() dto: UpdateSelfUserDto,
   ) {
-    const user = await this.userService.updateSelf(req.user.id, dto);
-    return { success: true, data: user };
+    return this.userService.updateSelf(req.user.id, dto);
   }
 
-  /* ======================================================
-     PATCH /users/:id
-     Admin update (rol / email / estado)
-  ====================================================== */
+  // ======================================================
+  // PATCH /users/:id
+  // Admin update (rol / email / estado)
+  // ======================================================
   @Patch(':id')
   @Roles(UserRole.ADMIN)
   @HttpCode(HttpStatus.OK)
@@ -110,7 +104,6 @@ export class UserController {
       throw new ForbiddenException('Identificador de usuario inválido');
     }
 
-    const user = await this.userService.adminUpdate(userId, dto);
-    return { success: true, data: user };
+    return this.userService.adminUpdate(userId, dto);
   }
 }
