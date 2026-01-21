@@ -13,29 +13,30 @@ export default function TicketCreate() {
   const [submitting, setSubmitting] = useState(false);
 
   /* =============================
-     Valores iniciales (DTO)
+     INITIAL VALUES (CREATE)
+     → Debe contener TODO lo visible
   ============================== */
   const initialValues: CreateTicketDTO = {
+    // CLIENTE / SERVICIO
     clientRfc: '',
-    serviceContractId: 0,
+    serviceContractId: undefined as unknown as number,
 
-    impactLevel: ImpactLevel.LOW,
-    problemDescription: '',
-
-    eventLocation: '',
-    estimatedStart: '',
-
+    // INFORMACIÓN GENERAL
     requestedBy: '',
     contactInfo: '',
+
+    // INCIDENTE
+    impactLevel: ImpactLevel.LOW,
+    problemDescription: '',
+    eventLocation: '',
+    estimatedStart: new Date().toISOString(),
   };
 
   return (
     <Card className="p-4 shadow-sm">
-      {/* =============================
-          Header
-      ============================== */}
+      {/* Header */}
       <div className="d-flex justify-content-between align-items-center mb-3">
-        <h4>Crear Ticket</h4>
+        <h4 className="mb-0">Crear Ticket</h4>
 
         <Button
           variant="outline-secondary"
@@ -46,9 +47,6 @@ export default function TicketCreate() {
         </Button>
       </div>
 
-      {/* =============================
-          Formulario
-      ============================== */}
       <TicketForm
         mode="create"
         initialValues={initialValues}
@@ -58,17 +56,30 @@ export default function TicketCreate() {
             setSubmitting(true);
 
             /* =============================
-               Payload FINAL (estricto)
+               PAYLOAD FINAL (DTO LIMPIO)
+               → 1:1 con CreateTicketDto
             ============================== */
-            const payload = {
-              clientRfc: values.clientRfc!,
+            const payload: CreateTicketDTO = {
+              // CLIENTE / SERVICIO (obligatorios)
+              clientRfc: values.clientRfc!.trim(),
               serviceContractId: values.serviceContractId!,
+
+              // INFORMACIÓN GENERAL
+              requestedBy:
+                values.requestedBy?.trim() || undefined,
+              contactInfo:
+                values.contactInfo?.trim() || undefined,
+
+              // INCIDENTE
               impactLevel: values.impactLevel!,
-              problemDescription: values.problemDescription!,
-              eventLocation: values.eventLocation || undefined,
-              estimatedStart: values.estimatedStart || undefined,
-              requestedBy: values.requestedBy || undefined,
-              contactInfo: values.contactInfo || undefined,
+              problemDescription:
+                values.problemDescription!.trim(),
+
+              eventLocation:
+                values.eventLocation?.trim() || undefined,
+
+              estimatedStart:
+                values.estimatedStart || undefined,
             };
 
             await createTicket(payload);

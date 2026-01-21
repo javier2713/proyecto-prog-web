@@ -1,3 +1,4 @@
+// src/api/ticket-history.api.ts
 import http from './http';
 
 import type {
@@ -8,24 +9,45 @@ import type {
   TicketHistory,
 } from '@/types/ticket-history-types/ticket-history-ui.types';
 
+/* =============================
+   GET — /tickets/:id/history
+============================= */
+
 export const getTicketHistory = async (
   ticketId: number,
 ): Promise<TicketHistory[]> => {
-  const { data } = await http.get<TicketHistoryResponseDTO[]>(
+  const response = await http.get(
     `/tickets/${ticketId}/history`,
   );
 
-  return data.map(mapHistoryDtoToUi);
+  /**
+   * Normalización defensiva:
+   * - Backend puede responder array directo
+   * - O { success, data }
+   */
+  const rawData = Array.isArray(response.data)
+    ? response.data
+    : Array.isArray(response.data?.data)
+    ? response.data.data
+    : [];
+
+  return rawData.map((dto: TicketHistoryResponseDTO) =>
+    mapHistoryDtoToUi(dto, ticketId),
+  );
 };
 
 /* =============================
-   MAPPER
+   MAPPER — DTO → UI
 ============================= */
+
 const mapHistoryDtoToUi = (
   dto: TicketHistoryResponseDTO,
+  ticketId: number,
 ): TicketHistory => ({
   id: dto.id,
-  ticketId: 0, // backend no lo envía, UI-only
+
+  ticketId,
+
   eventType: dto.eventType,
 
   fromStatus: dto.fromStatus,
@@ -40,6 +62,7 @@ const mapHistoryDtoToUi = (
       }
     : null,
 
-  metadata: dto.metadata,
+  metadata: dto.metadata ?? null,
+
   createdAt: dto.createdAt,
 });

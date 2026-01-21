@@ -1,18 +1,35 @@
+// src/pages/Tickets/TicketEdit.tsx
+
 import { useEffect, useState } from 'react';
-import { Card, Spinner, Button, Alert } from 'react-bootstrap';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
+import { Card, Button, Spinner, Alert } from 'react-bootstrap';
 
-import {
-  getTicketById,
-  updateTicket,
-} from '@/api/tickets.api';
-
+import { getTicketById, updateTicket } from '@/api/tickets.api';
 import TicketForm from '@/components/Tickets/TicketForm';
 import TicketEditStatus from '@/components/Tickets/TicketEditStatus';
 
 import type { Ticket } from '@/types/ticket-types/ticket.types';
 import type { UpdateTicketDTO } from '@/types/ticket-types/ticket.dto';
-import { TicketStatus } from '@/types/enums';
+
+/* =============================
+   Utils
+============================= */
+const cleanUpdatePayload = (
+  values: UpdateTicketDTO,
+): UpdateTicketDTO => {
+  const cleaned: UpdateTicketDTO = {};
+
+  (Object.entries(values) as [
+    keyof UpdateTicketDTO,
+    unknown,
+  ][]).forEach(([key, value]) => {
+    if (value === '') return;
+    if (value === null) return;
+    cleaned[key] = value as any;
+  });
+
+  return cleaned;
+};
 
 export default function TicketEdit() {
   const { id } = useParams<{ id: string }>();
@@ -20,119 +37,124 @@ export default function TicketEdit() {
 
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  /* =============================
-     LOAD TICKET
-  ============================== */
+  const ticketId = Number(id);
+  const isValidId = Number.isInteger(ticketId) && ticketId > 0;
+
+  const loadTicket = async () => {
+    if (!isValidId) {
+      setError('ID de ticket inválido');
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getTicketById(ticketId);
+      setTicket(data);
+    } catch {
+      setError('No se pudo cargar el ticket');
+      setTicket(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    if (!id) return;
+    loadTicket();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
-    getTicketById(Number(id))
-      .then(setTicket)
-      .catch(() => navigate('/tickets'))
-      .finally(() => setLoading(false));
-  }, [id, navigate]);
-
-  /* =============================
-     LOADING
-  ============================== */
   if (loading) {
     return (
       <Card className="p-4 text-center">
-        <Spinner animation="border" />
-        <p className="mt-2">Cargando ticket...</p>
+        <Spinner />
       </Card>
     );
   }
 
-  if (!ticket) return null;
+  if (!ticket) {
+    return (
+      <Card className="p-4">
+        <Alert variant="danger">
+          {error ?? 'Ticket no encontrado'}
+        </Alert>
+        <Button onClick={() => navigate('/tickets')}>
+          Volver
+        </Button>
+      </Card>
+    );
+  }
 
   /* =============================
-     INITIAL VALUES (UpdateTicketDTO)
+     INITIAL VALUES
   ============================== */
   const initialValues: UpdateTicketDTO = {
-    requestedBy: ticket.requestedBy ?? undefined,
-    contactInfo: ticket.contactInfo ?? undefined,
-
+    // SOLO LECTURA (pero presentes)
+    clientRfc: ticket.clientRfc,
+    serviceContractId: ticket.serviceContractId,
     impactLevel: ticket.impactLevel,
     problemDescription: ticket.problemDescription,
 
-    eventLocation: ticket.eventLocation ?? undefined,
-    estimatedStart: ticket.estimatedStart ?? undefined,
+    // EDITABLES
+    requestedBy: ticket.requestedBy ?? '',
+    contactInfo: ticket.contactInfo ?? '',
+    eventLocation: ticket.eventLocation ?? '',
+    estimatedStart: ticket.estimatedStart ?? '',
 
-    initialFindings: ticket.initialFindings ?? undefined,
-    probableRootCause: ticket.probableRootCause ?? undefined,
-
-    actionsTaken: ticket.actionsTaken ?? undefined,
-    additionalNotes: ticket.additionalNotes ?? undefined,
-    correctiveAction: ticket.correctiveAction ?? undefined,
+    initialFindings: ticket.initialFindings ?? '',
+    probableRootCause: ticket.probableRootCause ?? '',
+    actionsTaken: ticket.actionsTaken ?? '',
+    additionalNotes: ticket.additionalNotes ?? '',
+    correctiveAction: ticket.correctiveAction ?? false,
   };
 
-  const isTerminal =
-    ticket.status === TicketStatus.CLOSED ||
-    ticket.status === TicketStatus.CANCELLED;
-
-  /* =============================
-     RENDER
-  ============================== */
   return (
     <Card className="p-4 shadow-sm">
+      {/* Header */}
       <div className="d-flex justify-content-between align-items-center mb-3">
-        <h4>Editar Ticket {ticket.code}</h4>
-
+        <h4 className="mb-0">
+          Editar Ticket {ticket.code}
+        </h4>
         <Button
           variant="outline-secondary"
-          onClick={() => navigate(-1)}
+          onClick={() => navigate(`/tickets/${ticket.id}`)}
         >
           Volver
         </Button>
       </div>
 
-      {error && <Alert variant="danger">{error}</Alert>}
-
-      {/* =============================
-          STATUS ACTIONS
-      ============================== */}
-      {!isTerminal && (
-        <TicketEditStatus
-          ticketId={ticket.id}
-          status={ticket.status}
-          onActionCompleted={() =>
-            getTicketById(ticket.id).then(setTicket)
-          }
-        />
-      )}
-
-      {isTerminal && (
-        <Alert variant="secondary" className="mt-3">
-          Este ticket se encuentra en estado{' '}
-          <strong>{ticket.status}</strong> y no admite más
-          cambios de estado.
-        </Alert>
-      )}
-
-      {/* =============================
-          FORM
-      ============================== */}
       <TicketForm
         mode="edit"
         initialValues={initialValues}
-        submitting={submitting || isTerminal}
-        onSubmit={async (values: UpdateTicketDTO) => {
+        submitting={saving}
+        onSubmit={async (values) => {
           try {
-            setSubmitting(true);
-            setError(null);
+            setSaving(true);
 
-            await updateTicket(ticket.id, values);
-            navigate(`/tickets/${ticket.id}`);
+            const payload = cleanUpdatePayload(values);
+
+            // 🔥 DOMINIO CLARO:
+            // Cada edición actualiza la fecha/hora del evento
+            payload.estimatedStart = new Date().toISOString();
+
+            await updateTicket(ticket.id, payload);
+            await loadTicket();
           } catch {
-            setError('No se pudo actualizar el ticket');
+            setError('No se pudo guardar el ticket');
           } finally {
-            setSubmitting(false);
+            setSaving(false);
           }
         }}
+      />
+
+      <TicketEditStatus
+        ticketId={ticket.id}
+        status={ticket.status}
+        onActionCompleted={loadTicket}
       />
     </Card>
   );

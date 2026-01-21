@@ -62,6 +62,10 @@ export class TicketService {
         clientRfc: data.clientRfc,
         serviceContractId: data.serviceContractId,
 
+        // 🔹 FIX: persistir campos informativos
+        requestedBy: data.requestedBy ?? null,
+        contactInfo: data.contactInfo ?? null,
+
         impactLevel: data.impactLevel as ImpactLevel,
         problemDescription: data.problemDescription,
         eventLocation: data.eventLocation,
@@ -102,7 +106,7 @@ export class TicketService {
   }
 
   // ======================================================
-  // FIND ALL (LISTADO CONTROLADO)
+  // FIND ALL
   // ======================================================
   async findAll(filters: {
     userId: number;
@@ -176,6 +180,8 @@ export class TicketService {
     }
 
     const metadata = new TicketUpdatedMetadataDto({
+      requestedBy: data.requestedBy,
+      contactInfo: data.contactInfo,
       eventLocation: data.eventLocation,
       estimatedStart: data.estimatedStart,
       initialFindings: data.initialFindings,
@@ -189,10 +195,18 @@ export class TicketService {
       this.prisma.ticket.update({
         where: { id },
         data: {
+          // 🔹 FIX: actualizar registro principal
+          requestedBy: data.requestedBy,
+          contactInfo: data.contactInfo,
           eventLocation: data.eventLocation,
           estimatedStart: data.estimatedStart
             ? new Date(data.estimatedStart)
             : undefined,
+          initialFindings: data.initialFindings,
+          probableRootCause: data.probableRootCause,
+          actionsTaken: data.actionsTaken,
+          additionalNotes: data.additionalNotes,
+          correctiveAction: data.correctiveAction,
         },
       }),
       this.prisma.ticketHistory.create({
@@ -210,7 +224,6 @@ export class TicketService {
 
   // ======================================================
   // RESOLVE
-  // OPEN → RESOLVED
   // ======================================================
   async resolve(id: number, userId: number) {
     const ticket = await this.findOne(id);
@@ -243,7 +256,6 @@ export class TicketService {
 
   // ======================================================
   // CLOSE
-  // RESOLVED → CLOSED
   // ======================================================
   async close(id: number, userId: number, serviceStatus?: string) {
     const ticket = await this.findOne(id);
@@ -283,7 +295,6 @@ export class TicketService {
 
   // ======================================================
   // CANCEL
-  // OPEN / RESOLVED → CANCELLED
   // ======================================================
   async cancel(id: number, userId: number, reason: string) {
     if (!reason || reason.trim().length === 0) {
@@ -328,7 +339,7 @@ export class TicketService {
   }
 
   // ======================================================
-  // FIND ONE (DETALLE + HISTORIAL)
+  // FIND ONE
   // ======================================================
   async findOne(id: number) {
     const ticket = await this.prisma.ticket.findUnique({

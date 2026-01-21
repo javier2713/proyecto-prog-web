@@ -1,6 +1,8 @@
 import { TicketHistoryBaseMetadata } from './ticket-history-base.metadata';
 
 export class TicketUpdatedMetadataDto extends TicketHistoryBaseMetadata {
+  requestedBy?: string | null;
+  contactInfo?: string | null;
   eventLocation?: string | null;
   estimatedStart?: string | null;
   initialFindings?: string | null;

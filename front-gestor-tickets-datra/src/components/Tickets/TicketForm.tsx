@@ -46,16 +46,12 @@ const buildSchema = (mode: 'create' | 'edit') =>
 
     impactLevel:
       mode === 'create'
-        ? Yup.mixed<ImpactLevel>().required(
-            'Impacto obligatorio',
-          )
+        ? Yup.mixed<ImpactLevel>().required('Impacto obligatorio')
         : Yup.mixed<ImpactLevel>().notRequired(),
 
     problemDescription:
       mode === 'create'
-        ? Yup.string().required(
-            'Describe el problema',
-          )
+        ? Yup.string().required('Describe el problema')
         : Yup.string().notRequired(),
 
     eventLocation: Yup.string().nullable(),
@@ -83,6 +79,8 @@ export default function TicketForm({
     [mode],
   );
 
+  const isEdit = mode === 'edit';
+
   return (
     <Formik<CreateTicketDTO | UpdateTicketDTO>
       initialValues={initialValues}
@@ -98,15 +96,11 @@ export default function TicketForm({
           {/* =============================
               Información general
           ============================== */}
-          <h5 className="form-section">
-            Información general
-          </h5>
+          <h5 className="form-section">Información general</h5>
 
           <div className="row">
             <div className="col-md-6 mb-3">
-              <label className="form-label">
-                Solicitante
-              </label>
+              <label className="form-label">Solicitante</label>
               <Field
                 name="requestedBy"
                 className="form-control"
@@ -114,9 +108,7 @@ export default function TicketForm({
             </div>
 
             <div className="col-md-6 mb-3">
-              <label className="form-label">
-                Contacto
-              </label>
+              <label className="form-label">Contacto</label>
               <Field
                 name="contactInfo"
                 className="form-control"
@@ -127,19 +119,16 @@ export default function TicketForm({
           {/* =============================
               Cliente / Servicio
           ============================== */}
-          <h5 className="form-section">
-            Cliente y servicio
-          </h5>
+          <h5 className="form-section">Cliente y servicio</h5>
 
           <div className="row">
             <div className="col-md-6 mb-3">
-              <label className="form-label">
-                RFC del cliente
-              </label>
+              <label className="form-label">RFC del cliente</label>
               <Field
                 name="clientRfc"
                 className="form-control"
-                disabled={mode === 'edit'}
+                readOnly={isEdit}
+                disabled={isEdit}
               />
               <ErrorMessage
                 name="clientRfc"
@@ -149,14 +138,13 @@ export default function TicketForm({
             </div>
 
             <div className="col-md-6 mb-3">
-              <label className="form-label">
-                Contrato de servicio
-              </label>
+              <label className="form-label">Contrato de servicio</label>
               <Field
                 name="serviceContractId"
                 type="number"
                 className="form-control"
-                disabled={mode === 'edit'}
+                readOnly={isEdit}
+                disabled={isEdit}
               />
               <ErrorMessage
                 name="serviceContractId"
@@ -172,23 +160,19 @@ export default function TicketForm({
           <h5 className="form-section">Incidente</h5>
 
           <div className="mb-3">
-            <label className="form-label">
-              Nivel de impacto
-            </label>
+            <label className="form-label">Nivel de impacto</label>
             <Field
               as="select"
               name="impactLevel"
               className="form-control"
-              disabled={mode === 'edit'}
+              disabled={isEdit}
             >
               <option value="">Seleccionar</option>
               <option value="LOW">Bajo</option>
               <option value="MEDIUM">Medio</option>
               <option value="HIGH">Alto</option>
               <option value="CRITICAL">Crítico</option>
-              <option value="INFO">
-                Informativo
-              </option>
+              <option value="INFO">Informativo</option>
             </Field>
             <ErrorMessage
               name="impactLevel"
@@ -198,9 +182,7 @@ export default function TicketForm({
           </div>
 
           <div className="mb-3">
-            <label className="form-label">
-              Ubicación del evento
-            </label>
+            <label className="form-label">Ubicación del evento</label>
             <Field
               name="eventLocation"
               as="textarea"
@@ -210,14 +192,14 @@ export default function TicketForm({
           </div>
 
           <div className="mb-3">
-            <label className="form-label">
-              Descripción del problema
-            </label>
+            <label className="form-label">Descripción del problema</label>
             <Field
               name="problemDescription"
               as="textarea"
               rows={4}
               className="form-control"
+              readOnly={isEdit}
+              disabled={isEdit}
             />
             <ErrorMessage
               name="problemDescription"
@@ -227,43 +209,56 @@ export default function TicketForm({
           </div>
 
           {/* =============================
-              Diagnóstico / Cierre
+              Diagnóstico
           ============================== */}
-          {mode === 'edit' && (
+          {isEdit && (
             <>
-              <h5 className="form-section">
-                Diagnóstico
-              </h5>
+              <h5 className="form-section">Diagnóstico</h5>
 
-              <Field
-                name="initialFindings"
-                as="textarea"
-                rows={3}
-                className="form-control mb-3"
-              />
+              <div className="mb-3">
+                <label className="form-label">Hallazgos iniciales</label>
+                <Field
+                  name="initialFindings"
+                  as="textarea"
+                  rows={3}
+                  className="form-control"
+                />
+              </div>
 
-              <Field
-                name="probableRootCause"
-                as="textarea"
-                rows={3}
-                className="form-control mb-3"
-              />
+              <div className="mb-3">
+                <label className="form-label">Causa raíz probable</label>
+                <Field
+                  name="probableRootCause"
+                  as="textarea"
+                  rows={3}
+                  className="form-control"
+                />
+              </div>
 
+              {/* =============================
+                  Cierre
+              ============================== */}
               <h5 className="form-section">Cierre</h5>
 
-              <Field
-                name="actionsTaken"
-                as="textarea"
-                rows={3}
-                className="form-control mb-3"
-              />
+              <div className="mb-3">
+                <label className="form-label">Acciones realizadas</label>
+                <Field
+                  name="actionsTaken"
+                  as="textarea"
+                  rows={3}
+                  className="form-control"
+                />
+              </div>
 
-              <Field
-                name="additionalNotes"
-                as="textarea"
-                rows={3}
-                className="form-control mb-3"
-              />
+              <div className="mb-3">
+                <label className="form-label">Notas adicionales</label>
+                <Field
+                  name="additionalNotes"
+                  as="textarea"
+                  rows={3}
+                  className="form-control"
+                />
+              </div>
 
               <div className="form-check mb-4">
                 <Field
@@ -282,15 +277,8 @@ export default function TicketForm({
               Acciones
           ============================== */}
           <div className="form-actions">
-            <Button
-              type="submit"
-              disabled={submitting}
-            >
-              {submitting ? (
-                <Spinner size="sm" />
-              ) : (
-                'Guardar'
-              )}
+            <Button type="submit" disabled={submitting}>
+              {submitting ? <Spinner size="sm" /> : 'Guardar'}
             </Button>
           </div>
         </Form>

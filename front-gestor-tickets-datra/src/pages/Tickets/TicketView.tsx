@@ -18,7 +18,7 @@ import siteLogo from '@/assets/datra-logo.png';
 import './TicketView.css';
 
 /* =============================
-   Labels y colores
+   Status UI mapping (UI only)
 ============================= */
 const STATUS_LABELS: Record<TicketStatus, string> = {
   OPEN: 'Abierto',
@@ -54,15 +54,10 @@ export default function TicketView() {
 
     getTicketById(Number(id))
       .then(setTicket)
-      .catch(() =>
-        setError('No se pudo cargar el ticket'),
-      )
+      .catch(() => setError('No se pudo cargar el ticket'))
       .finally(() => setLoading(false));
   }, [id, status]);
 
-  /* =============================
-     Render neutro mientras auth valida
-  ============================== */
   if (status !== 'authenticated') {
     return <div className="ticket-view" />;
   }
@@ -82,15 +77,12 @@ export default function TicketView() {
         <Alert variant="danger">
           {error ?? 'Ticket no encontrado'}
         </Alert>
-
-        <div className="mt-3">
-          <Button
-            variant="outline-secondary"
-            onClick={() => navigate('/tickets')}
-          >
-            Volver
-          </Button>
-        </div>
+        <Button
+          variant="outline-secondary"
+          onClick={() => navigate('/tickets')}
+        >
+          Volver
+        </Button>
       </Card>
     );
   }
@@ -110,9 +102,7 @@ export default function TicketView() {
   ============================== */
   return (
     <div className="ticket-view-wrapper">
-      {/* ======================
-          Acciones
-      ====================== */}
+      {/* Acciones */}
       <div className="ticket-view-actions mb-3">
         <Button
           variant="outline-secondary"
@@ -134,9 +124,7 @@ export default function TicketView() {
       </div>
 
       <Card className="ticket-view shadow-sm printable-ticket">
-        {/* ======================
-            Header
-        ====================== */}
+        {/* Header */}
         <div className="ticket-header">
           <div className="ticket-header-left">
             <img
@@ -160,85 +148,100 @@ export default function TicketView() {
           </div>
         </div>
 
-        {/* ======================
-            Contenido
-        ====================== */}
+        {/* Contenido */}
         <div className="ticket-sections-grid">
+          {/* Información general */}
           <section className="ticket-section">
             <h5>Información general</h5>
-            <p>
-              <strong>Solicitante:</strong>{' '}
-              {ticket.requestedBy ?? '-'}
-            </p>
-            <p>
-              <strong>Contacto:</strong>{' '}
-              {ticket.contactInfo ?? '-'}
-            </p>
-            <p>
-              <strong>Impacto:</strong>{' '}
-              {ticket.impactLevel}
-            </p>
+            <p><strong>Origen:</strong> {ticket.source}</p>
+            <p><strong>Impacto:</strong> {ticket.impactLevel}</p>
+            <p><strong>Estado del servicio:</strong> {ticket.serviceStatus ?? '-'}</p>
           </section>
 
+          {/* Cliente */}
           <section className="ticket-section">
             <h5>Cliente</h5>
-            <p>
-              <strong>RFC:</strong>{' '}
-              {ticket.client?.rfc ?? '-'}
-            </p>
-            <p>
-              <strong>Razón social:</strong>{' '}
-              {ticket.client?.businessName ?? '-'}
-            </p>
+            <p><strong>RFC:</strong> {ticket.client?.rfc}</p>
+            <p><strong>Razón social:</strong> {ticket.client?.businessName}</p>
+            <p><strong>Ubicación:</strong> {ticket.client?.location}</p>
           </section>
 
+          {/* Servicio */}
+          <section className="ticket-section">
+            <h5>Servicio</h5>
+            <p><strong>Contrato:</strong> {ticket.serviceContract?.name}</p>
+            <p><strong>Prioridad:</strong> {ticket.serviceContract?.priorityLevel}</p>
+            <p><strong>SLA:</strong> {ticket.serviceContract?.slaHours} hrs</p>
+          </section>
+
+          {/* Incidente */}
           <section className="ticket-section">
             <h5>Incidente</h5>
-            <p>
-              <strong>Ubicación:</strong>{' '}
-              {ticket.eventLocation ?? '-'}
-            </p>
-            <p className="text-muted">
-              {ticket.problemDescription}
-            </p>
+            <p><strong>Solicitante:</strong> {ticket.requestedBy ?? '-'}</p>
+            <p><strong>Contacto:</strong> {ticket.contactInfo ?? '-'}</p>
+            <p><strong>Ubicación del evento:</strong> {ticket.eventLocation ?? '-'}</p>
+            <p className="text-muted">{ticket.problemDescription}</p>
           </section>
 
+          {/* Diagnóstico */}
           <section className="ticket-section">
             <h5>Diagnóstico</h5>
-            <p className="text-muted">
-              {ticket.initialFindings ?? '-'}
-            </p>
-            <p className="text-muted">
-              {ticket.probableRootCause ?? '-'}
-            </p>
+            <p className="text-muted">{ticket.initialFindings ?? '-'}</p>
+            <p className="text-muted">{ticket.probableRootCause ?? '-'}</p>
           </section>
 
+          {/* Resolución */}
           <section className="ticket-section">
-            <h5>Cierre</h5>
-            <p className="text-muted">
-              {ticket.actionsTaken ?? '-'}
-            </p>
-            <p className="text-muted">
-              {ticket.additionalNotes ?? '-'}
-            </p>
+            <h5>Resolución</h5>
+            <p className="text-muted">{ticket.actionsTaken ?? '-'}</p>
+            <p className="text-muted">{ticket.additionalNotes ?? '-'}</p>
             <p>
               <strong>Acción correctiva:</strong>{' '}
-              {ticket.correctiveAction ? 'Sí' : 'No'}
+              {ticket.correctiveAction === null
+                ? '-'
+                : ticket.correctiveAction
+                ? 'Sí'
+                : 'No'}
             </p>
           </section>
 
+          {/* Auditoría */}
           <section className="ticket-section">
             <h5>Auditoría</h5>
             <p>
               <strong>Creado:</strong>{' '}
               {new Date(ticket.createdAt).toLocaleString('es-MX')}
             </p>
+            <p>
+              <strong>Abierto:</strong>{' '}
+              {new Date(ticket.openedAt).toLocaleString('es-MX')}
+            </p>
+
+            {ticket.resolvedAt && (
+              <p>
+                <strong>Resuelto:</strong>{' '}
+                {new Date(ticket.resolvedAt).toLocaleString('es-MX')}
+              </p>
+            )}
+
             {ticket.closedAt && (
               <p>
                 <strong>Cerrado:</strong>{' '}
                 {new Date(ticket.closedAt).toLocaleString('es-MX')}
               </p>
             )}
+
+            {ticket.cancelledAt && (
+              <p>
+                <strong>Cancelado:</strong>{' '}
+                {new Date(ticket.cancelledAt).toLocaleString('es-MX')}
+              </p>
+            )}
+
+            <p>
+              <strong>Creado por:</strong>{' '}
+              {ticket.createdBy?.name} ({ticket.createdBy?.email})
+            </p>
           </section>
         </div>
       </Card>

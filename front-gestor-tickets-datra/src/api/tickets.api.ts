@@ -1,14 +1,46 @@
 // ================================
 // Tickets API — Dominio real v2.0.0
+// Normalizada y defensiva (FRONT)
 // ================================
 
 import http from './http';
 import type { Ticket } from '@/types/ticket-types/ticket.types';
 import type { ImpactLevel, TicketStatus } from '@/types/enums';
 
-// ======================================================
-// QUERY PARAMS — GET /tickets
-// ======================================================
+/* ======================================================
+   HELPERS — NORMALIZACIÓN GLOBAL
+====================================================== */
+
+/**
+ * Extrae el payload real desde respuestas tipo:
+ * - Ticket
+ * - { data: Ticket }
+ * - { success: true, data: Ticket }
+ */
+function extractData<T>(response: any): T {
+  if (response?.data?.data !== undefined) {
+    return response.data.data;
+  }
+
+  if (response?.data !== undefined) {
+    return response.data;
+  }
+
+  return response;
+}
+
+/**
+ * Valida IDs numéricos antes de golpear backend
+ */
+function assertValidId(id: number): void {
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new Error(`ID inválido (${id})`);
+  }
+}
+
+/* ======================================================
+   QUERY PARAMS — GET /tickets
+====================================================== */
 
 export interface GetTicketsParams {
   scope?: 'mine' | 'all';
@@ -21,36 +53,30 @@ export interface GetTicketsParams {
   search?: string;
 }
 
-// ======================================================
-// CREATE — POST /tickets
-// ======================================================
+/* ======================================================
+   CREATE — POST /tickets
+====================================================== */
 
 export interface CreateTicketPayload {
-  // =========================
   // CLIENTE / SERVICIO
-  // =========================
   clientRfc: string;
   serviceContractId: number;
 
-  // =========================
   // INCIDENTE
-  // =========================
   impactLevel: ImpactLevel;
   problemDescription: string;
   eventLocation?: string;
   estimatedStart?: string;
 
-  // =========================
   // INFORMACIÓN GENERAL
-  // =========================
   requestedBy?: string;
   contactInfo?: string;
 }
 
-// ======================================================
-// UPDATE INFO — PATCH /tickets/:id
-// (NO cambia estado)
-// ======================================================
+/* ======================================================
+   UPDATE INFO — PATCH /tickets/:id
+   (NO cambia estado)
+====================================================== */
 
 export interface UpdateTicketPayload {
   requestedBy?: string;
@@ -69,79 +95,83 @@ export interface UpdateTicketPayload {
   correctiveAction?: boolean;
 }
 
-// ======================================================
-// API CALLS
-// ======================================================
+/* ======================================================
+   API CALLS
+====================================================== */
 
+/**
+ * LISTADO DE TICKETS
+ */
 export const getTickets = async (
   params?: GetTicketsParams,
 ): Promise<Ticket[]> => {
   const response = await http.get('/tickets', { params });
 
-  // Normalización defensiva
-  if (Array.isArray(response.data)) {
-    return response.data;
-  }
+  const data = extractData<Ticket[]>(response);
 
-  if (Array.isArray(response.data?.data)) {
-    return response.data.data;
-  }
-
-  return [];
-};
-
-
-export const getTicketById = async (id: number): Promise<Ticket> => {
-  const { data } = await http.get<Ticket>(`/tickets/${id}`);
-  return data;
-};
-
-export const createTicket = async (
-  payload: CreateTicketPayload,
-): Promise<Ticket> => {
-  const { data } = await http.post<Ticket>('/tickets', payload);
-  return data;
+  return Array.isArray(data) ? data : [];
 };
 
 /**
- * Update de información (NO STATUS)
- * Backend valida estados ilegales
+ * DETALLE DE TICKET
+ */
+export const getTicketById = async (id: number): Promise<Ticket> => {
+  assertValidId(id);
+
+  const response = await http.get(`/tickets/${id}`);
+
+  return extractData<Ticket>(response);
+};
+
+/**
+ * CREAR TICKET
+ */
+export const createTicket = async (
+  payload: CreateTicketPayload,
+): Promise<Ticket> => {
+  const response = await http.post('/tickets', payload);
+
+  return extractData<Ticket>(response);
+};
+
+/**
+ * UPDATE DE INFORMACIÓN (NO STATUS)
  */
 export const updateTicket = async (
   id: number,
   payload: UpdateTicketPayload,
 ): Promise<Ticket> => {
-  const { data } = await http.patch<Ticket>(
-    `/tickets/${id}`,
-    payload,
-  );
-  return data;
+  assertValidId(id);
+
+  const response = await http.patch(`/tickets/${id}`, payload);
+
+  return extractData<Ticket>(response);
 };
 
-/**
- * =========================
- * ACCIONES DE DOMINIO
- * =========================
- */
+/* ======================================================
+   ACCIONES DE DOMINIO (STATUS)
+====================================================== */
 
 /**
  * OPEN → RESOLVED
  */
 export const resolveTicket = async (id: number): Promise<Ticket> => {
-  const { data } = await http.patch<Ticket>(
-    `/tickets/${id}/resolve`,
-  );
-  return data;
+  assertValidId(id);
+
+  const response = await http.patch(`/tickets/${id}/resolve`);
+
+  return extractData<Ticket>(response);
 };
 
 /**
  * RESOLVED → CLOSED
  */
 export const closeTicket = async (id: number): Promise<Ticket> => {
-  const { data } = await http.patch<Ticket>(
-    `/tickets/${id}/close`,
-  );
-  return data;
+  assertValidId(id);
+
+  const response = await http.patch(`/tickets/${id}/close`);
+
+  return extractData<Ticket>(response);
 };
 
 /**
@@ -152,9 +182,16 @@ export const cancelTicket = async (
   id: number,
   reason: string,
 ): Promise<Ticket> => {
-  const { data } = await http.patch<Ticket>(
+  assertValidId(id);
+
+  if (!reason || !reason.trim()) {
+    throw new Error('La cancelación requiere una justificación');
+  }
+
+  const response = await http.patch(
     `/tickets/${id}/cancel`,
     { reason },
   );
-  return data;
+
+  return extractData<Ticket>(response);
 };

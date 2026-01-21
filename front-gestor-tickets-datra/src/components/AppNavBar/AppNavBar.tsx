@@ -15,12 +15,12 @@ import './AppNavBar.css';
 export default function AppNavBar() {
   const { user, logout, status } = useAuth();
   const navigate = useNavigate();
-
+/*
   console.log('[AppNavBar]', {
     status,
     user,
   });
-
+*/
   /**
    * RequireAuth ya validó sesión.
    * Mientras el user se hidrata, no rompemos layout.
