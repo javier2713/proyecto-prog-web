@@ -224,3 +224,101 @@ El historial dejó de ser un “log técnico” y pasó a ser un **módulo de va
 🟢 **Avance real hacia cierre funcional de v2.0.0**
 
 ---
+
+## 📝 Nota de Documentación — Campo **Estado** en Exportaciones
+
+### Contexto
+
+Durante las pruebas de **exportación de Historial & Auditoría** (CSV y PDF) se detecta un comportamiento inconsistente **exclusivamente en la representación visual del campo Estado**.
+
+El resto de los campos:
+
+* Fecha
+* Ticket
+* RFC
+* Evento
+* Usuario
+* Metadata
+
+👉 **se exportan correctamente y sin pérdida de información.**
+
+---
+
+### 📄 CSV — Estado actual
+
+**Comportamiento observado:**
+
+* Para eventos que **NO implican transición de estado** (`UPDATED`, comentarios, etc.):
+
+  * Los campos **Estado Anterior** y **Estado Nuevo** aparecen vacíos (esperado).
+* Para eventos de transición:
+
+  * `Cambio de estado` → correcto
+  * `Ticket cerrado` → correcto
+
+**Problema identificado:**
+
+* Algunos valores de texto presentan **problemas de encoding** (ejemplo: `InformaciÃ³n actualizada`).
+
+**Conclusión CSV:**
+
+> El único problema real es **encoding UTF-8**, no el modelo de datos ni la lógica de estados.
+
+---
+
+### 📄 PDF — Estado actual
+
+**Comportamiento observado:**
+
+* El campo **Estado** presenta separación errónea de caracteres:
+
+  ```
+  R e s u e l t o !’
+  A b i e r t o !’
+  ```
+* El contenido es correcto semánticamente, pero:
+
+  * El renderizado del texto se ve afectado
+  * Ocurre únicamente en campos concatenados de estado
+
+**Causa probable (confirmada por patrón):**
+
+* Limitación de `jsPDF + autoTable` con:
+
+  * Strings largos
+  * Caracteres acentuados
+  * Concatenación inline (`from → to`)
+
+**Conclusión PDF:**
+
+> Es un **problema de render**, no de datos, ni de backend, ni de historial.
+
+---
+
+### 🟡 Estado del Issue
+
+| Aspecto              | Estado       |
+| -------------------- | ------------ |
+| Modelo de datos      | ✅ Correcto   |
+| Backend / Prisma     | ✅ Correcto   |
+| Historial persistido | ✅ Correcto   |
+| CSV (estructura)     | ✅ Correcta   |
+| CSV (encoding)       | 🟡 Pendiente |
+| PDF (render estado)  | 🟡 Pendiente |
+| Bloqueante           | ❌ No         |
+
+---
+
+### 🔧 Resolución futura (NO urgente)
+
+* CSV:
+
+  * Forzar UTF-8 BOM o normalizar encoding antes de exportar
+* PDF:
+
+  * Separar columnas `Estado Anterior` / `Estado Nuevo`
+  * O renderizar estado como bloque multilinea controlado
+
+---
+
+
