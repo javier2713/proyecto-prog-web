@@ -1,4 +1,3 @@
-Perfecto. Te dejo el **cierre del día – 20 de enero** en formato **documentación técnica / bitácora**, listo para copiar y pegar en tu repo (README, `/docs/bitacora.md` o similar).
 
 ---
 

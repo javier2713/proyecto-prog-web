@@ -1,4 +1,3 @@
-// src/pages/History/History.tsx
 import { useEffect, useMemo, useState } from 'react';
 import {
   Card,
@@ -46,7 +45,7 @@ export default function History() {
   const { user } = useAuth();
 
   const [history, setHistory] = useState<TicketHistory[]>([]);
-  const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
+  const [selectedTicketIds, setSelectedTicketIds] = useState<number[]>([]);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +82,7 @@ export default function History() {
       });
 
       setHistory(data);
-      setSelectedTicketId(null);
+      setSelectedTicketIds([]);
     } catch {
       setError('Error al cargar historial global');
     } finally {
@@ -97,24 +96,52 @@ export default function History() {
 
   const tickets = useMemo(() => {
     const map = new Map<number, TicketHistory>();
-
     history.forEach(h => {
       if (!map.has(h.ticketId)) {
         map.set(h.ticketId, h);
       }
     });
-
     return Array.from(map.values());
   }, [history]);
 
+  const allTicketIds = useMemo(
+    () => tickets.map(t => t.ticketId),
+    [tickets],
+  );
+
+  const allSelected =
+    allTicketIds.length > 0 &&
+    allTicketIds.every(id => selectedTicketIds.includes(id));
+
   const selectedHistory = useMemo(
-    () => history.filter(h => h.ticketId === selectedTicketId),
-    [history, selectedTicketId],
+    () =>
+      history
+        .filter(h => selectedTicketIds.includes(h.ticketId))
+        .sort(
+          (a, b) =>
+            new Date(a.createdAt).getTime() -
+            new Date(b.createdAt).getTime(),
+        ),
+    [history, selectedTicketIds],
   );
 
   /* =============================
      HELPERS
   ============================== */
+
+  const toggleTicket = (ticketId: number) => {
+    setSelectedTicketIds(prev =>
+      prev.includes(ticketId)
+        ? prev.filter(id => id !== ticketId)
+        : [...prev, ticketId],
+    );
+  };
+
+  const toggleAllTickets = () => {
+    setSelectedTicketIds(_prev =>
+      allSelected ? [] : allTicketIds,
+    );
+  };
 
   const formatDate = (date: string) =>
     new Date(date).toLocaleString('es-ES', {
@@ -213,16 +240,32 @@ export default function History() {
         <Card.Body>
           <Row className="g-3">
             <Col md={3}>
-              <Form.Control placeholder="Código ticket" value={code} onChange={e => setCode(e.target.value)} />
+              <Form.Control
+                placeholder="Código ticket"
+                value={code}
+                onChange={e => setCode(e.target.value)}
+              />
             </Col>
             <Col md={3}>
-              <Form.Control placeholder="RFC cliente" value={rfc} onChange={e => setRfc(e.target.value)} />
+              <Form.Control
+                placeholder="RFC cliente"
+                value={rfc}
+                onChange={e => setRfc(e.target.value)}
+              />
             </Col>
             <Col md={3}>
-              <Form.Control type="datetime-local" value={from} onChange={e => setFrom(e.target.value)} />
+              <Form.Control
+                type="datetime-local"
+                value={from}
+                onChange={e => setFrom(e.target.value)}
+              />
             </Col>
             <Col md={3}>
-              <Form.Control type="datetime-local" value={to} onChange={e => setTo(e.target.value)} />
+              <Form.Control
+                type="datetime-local"
+                value={to}
+                onChange={e => setTo(e.target.value)}
+              />
             </Col>
           </Row>
         </Card.Body>
@@ -230,8 +273,12 @@ export default function History() {
 
       {/* EXPORT */}
       <div className="d-flex justify-content-end gap-2 mb-3">
-        <Button size="sm" variant="outline-secondary" onClick={exportCSV} disabled={!history.length}>CSV</Button>
-        <Button size="sm" variant="outline-secondary" onClick={exportPDF} disabled={!history.length}>PDF</Button>
+        <Button size="sm" variant="outline-secondary" onClick={exportCSV} disabled={!history.length}>
+          CSV
+        </Button>
+        <Button size="sm" variant="outline-secondary" onClick={exportPDF} disabled={!history.length}>
+          PDF
+        </Button>
       </div>
 
       <Row className="g-4">
@@ -240,16 +287,37 @@ export default function History() {
           <Card className="shadow-sm">
             <Card.Body className="ticket-list">
               {loading && <Spinner />}
-              {!loading && tickets.map(t => (
-                <div
-                  key={t.ticketId}
-                  className={`ticket-item ${selectedTicketId === t.ticketId ? 'active' : ''}`}
-                  onClick={() => setSelectedTicketId(t.ticketId)}
-                >
-                  <strong>{t.ticketCode ?? t.ticketId}</strong>
-                  <div className="text-muted small">{t.clientRfc ?? '-'}</div>
+
+              {!loading && tickets.length > 0 && (
+                <div className="ticket-item d-flex gap-2 align-items-start mb-2">
+                  <Form.Check
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={toggleAllTickets}
+                    label={<strong>Todo</strong>}
+                  />
                 </div>
-              ))}
+              )}
+
+              {!loading &&
+                tickets.map(t => (
+                  <div
+                    key={t.ticketId}
+                    className="ticket-item d-flex gap-2 align-items-start"
+                  >
+                    <Form.Check
+                      type="checkbox"
+                      checked={selectedTicketIds.includes(t.ticketId)}
+                      onChange={() => toggleTicket(t.ticketId)}
+                    />
+                    <div>
+                      <strong>{t.ticketCode ?? t.ticketId}</strong>
+                      <div className="text-muted small">
+                        {t.clientRfc ?? '-'}
+                      </div>
+                    </div>
+                  </div>
+                ))}
             </Card.Body>
           </Card>
         </Col>
@@ -258,25 +326,38 @@ export default function History() {
         <Col md={8}>
           <Card className="shadow-sm">
             <Card.Body>
-              {!selectedTicketId && <p className="text-muted text-center">Selecciona un ticket</p>}
+              {!selectedTicketIds.length && (
+                <p className="text-muted text-center">
+                  Selecciona uno o más tickets
+                </p>
+              )}
 
               {selectedHistory.map(item => (
                 <div key={item.id} className="history-item mb-4">
                   <div className="d-flex justify-content-between">
-                    <strong>{EVENT_LABELS[item.eventType]}</strong>
+                    <strong>
+                      {EVENT_LABELS[item.eventType]} —{' '}
+                      {item.ticketCode ?? item.ticketId}
+                    </strong>
                     <small>{formatDate(item.createdAt)}</small>
                   </div>
 
                   {item.fromStatus && item.toStatus && (
                     <div className="status-diff">
-                      <span className="from">{STATUS_LABELS[item.fromStatus]}</span>
+                      <span className="from">
+                        {STATUS_LABELS[item.fromStatus]}
+                      </span>
                       <span className="arrow">→</span>
-                      <span className="to">{STATUS_LABELS[item.toStatus]}</span>
+                      <span className="to">
+                        {STATUS_LABELS[item.toStatus]}
+                      </span>
                     </div>
                   )}
 
                   {item.performedBy && (
-                    <div className="text-muted small">Por: {item.performedBy.name}</div>
+                    <div className="text-muted small">
+                      Por: {item.performedBy.name}
+                    </div>
                   )}
 
                   {renderMetadata(item.metadata)}
@@ -287,7 +368,11 @@ export default function History() {
         </Col>
       </Row>
 
-      {error && <Alert variant="danger" className="mt-3">{error}</Alert>}
+      {error && (
+        <Alert variant="danger" className="mt-3">
+          {error}
+        </Alert>
+      )}
     </div>
   );
 }
