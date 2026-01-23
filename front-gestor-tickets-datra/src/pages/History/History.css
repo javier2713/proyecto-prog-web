@@ -1,72 +1,78 @@
+/* =============================
+   HISTORY PAGE
+============================= */
+
 .history-page {
   padding: 20px;
 }
 
-.ticket-list {
-  max-height: 600px;
-  overflow-y: auto;
-}
-
-.ticket-item {
-  padding: 12px;
-  border: 1px solid #e9ecef;
-  border-radius: 6px;
-  margin-bottom: 8px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.ticket-item:hover {
-  background-color: #f8f9fa;
-  border-color: #dee2e6;
-}
-
-.ticket-item.active {
-  background-color: #e3f2fd;
-  border-color: #2196f3;
-}
-
-.history-timeline {
-  position: relative;
-  padding-left: 30px;
-}
-
-.history-timeline::before {
-  content: '';
-  position: absolute;
-  left: 15px;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background-color: #e9ecef;
-}
+/* =============================
+   HISTORY ITEM (AUDIT)
+============================= */
 
 .history-item {
-  position: relative;
-  margin-bottom: 20px;
-  padding-bottom: 10px;
-}
-
-.history-item:last-child {
-  margin-bottom: 0;
-}
-
-.history-dot {
-  position: absolute;
-  left: -22px;
-  top: 6px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background-color: #2196f3;
-  border: 2px solid white;
-  box-shadow: 0 0 0 2px #e9ecef;
-}
-
-.history-content {
-  background-color: white;
-  padding: 12px;
-  border-radius: 6px;
+  padding: 14px;
   border: 1px solid #e9ecef;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  background-color: #ffffff;
+}
+
+.history-item:not(:last-child) {
+  margin-bottom: 16px;
+}
+
+/* =============================
+   STATUS DIFF
+============================= */
+
+.status-diff {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 0.9rem;
+}
+
+.status-diff .from {
+  background-color: #f8d7da;
+  color: #842029;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.status-diff .arrow {
+  color: #6c757d;
+  font-weight: bold;
+}
+
+.status-diff .to {
+  background-color: #d1e7dd;
+  color: #0f5132;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+/* =============================
+   METADATA
+============================= */
+
+.metadata-list {
+  margin-top: 8px;
+  padding-left: 18px;
+  font-size: 0.85rem;
+  color: #495057;
+}
+
+.metadata-list li {
+  margin-bottom: 4px;
+}
+
+/* =============================
+   UTILITIES
+============================= */
+
+.text-muted.small {
+  line-height: 1.4;
 }

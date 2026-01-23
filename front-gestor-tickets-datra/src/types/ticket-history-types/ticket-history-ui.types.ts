@@ -19,6 +19,8 @@ export interface TicketHistory {
   id: number;
 
   ticketId: number;
+  ticketCode?: string;
+  clientRfc?: string;
 
   eventType: TicketEventType;
 
@@ -32,3 +34,4 @@ export interface TicketHistory {
 
   createdAt: string;
 }
+
