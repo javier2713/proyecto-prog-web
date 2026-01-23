@@ -104,7 +104,7 @@ export class TicketController {
   // RESOLVED → CLOSED
   // ======================================================
   @Patch(':id/close')
-  @Roles(UserRole.ADMIN, UserRole.TECNICO)
+  @Roles(UserRole.ADMIN, UserRole.INGENIERO)
   close(@Param('id', ParseIntPipe) id: number, @Req() req: RequestWithUser) {
     return this.ticketService.close(id, req.user.id);
   }

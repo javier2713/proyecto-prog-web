@@ -1,3 +1,5 @@
+// src/pages/Tickets/TicketView.tsx
+
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -18,7 +20,7 @@ import siteLogo from '@/assets/datra-logo.png';
 import './TicketView.css';
 
 /* =============================
-   Status UI mapping (UI only)
+   UI ONLY
 ============================= */
 const STATUS_LABELS: Record<TicketStatus, string> = {
   OPEN: 'Abierto',
@@ -34,6 +36,9 @@ const STATUS_VARIANTS: Record<TicketStatus, string> = {
   CANCELLED: 'danger',
 };
 
+const formatDate = (value?: string | null) =>
+  value ? new Date(value).toLocaleString('es-MX') : '-';
+
 export default function TicketView() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -44,7 +49,7 @@ export default function TicketView() {
   const [error, setError] = useState<string | null>(null);
 
   /* =============================
-     Load ticket
+     LOAD
   ============================== */
   useEffect(() => {
     if (status !== 'authenticated' || !id) return;
@@ -58,13 +63,11 @@ export default function TicketView() {
       .finally(() => setLoading(false));
   }, [id, status]);
 
-  if (status !== 'authenticated') {
-    return <div className="ticket-view" />;
-  }
+  if (status !== 'authenticated') return null;
 
   if (loading) {
     return (
-      <Card className="ticket-view loading text-center p-4">
+      <Card className="ticket-view loading p-4 text-center">
         <Spinner animation="border" />
         <p className="mt-2">Cargando ticket…</p>
       </Card>
@@ -88,28 +91,45 @@ export default function TicketView() {
   }
 
   /* =============================
-     Dominio
+     DOMINIO
   ============================== */
   const isTerminal =
     ticket.status === 'CLOSED' ||
     ticket.status === 'CANCELLED';
 
-  const canEdit =
-    user.role === 'ADMIN' && !isTerminal;
+  /**
+   * Editar:
+   * - Visible para TODOS los roles
+   * - Bloqueado solo si el ticket es terminal
+   */
+  const canEdit = !isTerminal;
+
+  const handleExportPdf = () => {
+    window.print();
+  };
 
   /* =============================
-     Render
+     RENDER
   ============================== */
   return (
     <div className="ticket-view-wrapper">
-      {/* Acciones */}
-      <div className="ticket-view-actions mb-3">
-        <Button
-          variant="outline-secondary"
-          onClick={() => navigate('/tickets')}
-        >
-          Volver
-        </Button>
+      {/* ACCIONES */}
+      <div className="ticket-view-actions">
+        <div className="left-actions">
+          <Button
+            variant="outline-secondary"
+            onClick={() => navigate('/tickets')}
+          >
+            Volver
+          </Button>
+
+          <Button
+            variant="outline-primary"
+            onClick={handleExportPdf}
+          >
+            Exportar PDF
+          </Button>
+        </div>
 
         {canEdit && (
           <Button
@@ -124,7 +144,7 @@ export default function TicketView() {
       </div>
 
       <Card className="ticket-view shadow-sm printable-ticket">
-        {/* Header */}
+        {/* HEADER */}
         <div className="ticket-header">
           <div className="ticket-header-left">
             <img
@@ -132,72 +152,121 @@ export default function TicketView() {
               alt="Datra"
               className="ticket-logo"
             />
-            <div>
+            <div className="ticket-brand-text">
               <strong>DATRA</strong>
-              <div className="text-muted">
-                Internet & Data Transporting
-              </div>
+              <span>Internet & Data Transporting</span>
             </div>
           </div>
 
-          <div className="ticket-header-right text-end">
-            <h3>{ticket.code}</h3>
+          <div className="ticket-header-right">
+            <h2>{ticket.code}</h2>
             <Badge bg={STATUS_VARIANTS[ticket.status]}>
               {STATUS_LABELS[ticket.status]}
             </Badge>
           </div>
         </div>
 
-        {/* Contenido */}
+        {/* CONTENIDO */}
         <div className="ticket-sections-grid">
-          {/* Información general */}
+          {/* INFO GENERAL */}
           <section className="ticket-section">
             <h5>Información general</h5>
             <p><strong>Origen:</strong> {ticket.source}</p>
             <p><strong>Impacto:</strong> {ticket.impactLevel}</p>
-            <p><strong>Estado del servicio:</strong> {ticket.serviceStatus ?? '-'}</p>
+            {ticket.status === 'CLOSED' && (
+              <p>
+                <strong>Estado del servicio:</strong>{' '}
+                {ticket.serviceStatus ?? '-'}
+              </p>
+            )}
           </section>
 
-          {/* Cliente */}
+          {/* CLIENTE */}
           <section className="ticket-section">
             <h5>Cliente</h5>
-            <p><strong>RFC:</strong> {ticket.client?.rfc}</p>
-            <p><strong>Razón social:</strong> {ticket.client?.businessName}</p>
-            <p><strong>Ubicación:</strong> {ticket.client?.location}</p>
+            <p><strong>RFC:</strong> {ticket.client.rfc}</p>
+            <p>
+              <strong>Compañía:</strong>{' '}
+              {ticket.client.companyName ?? '-'}
+            </p>
+            <p>
+              <strong>Razón social:</strong>{' '}
+              {ticket.client.businessName ?? '-'}
+            </p>
+            <p>
+              <strong>Ubicación:</strong>{' '}
+              {ticket.client.location ?? '-'}
+            </p>
           </section>
 
-          {/* Servicio */}
+          {/* SERVICIO */}
           <section className="ticket-section">
             <h5>Servicio</h5>
-            <p><strong>Contrato:</strong> {ticket.serviceContract?.name}</p>
-            <p><strong>Prioridad:</strong> {ticket.serviceContract?.priorityLevel}</p>
-            <p><strong>SLA:</strong> {ticket.serviceContract?.slaHours} hrs</p>
+            <p>
+              <strong>Contrato:</strong>{' '}
+              {ticket.serviceContract.name}
+            </p>
+            <p>
+              <strong>Prioridad:</strong>{' '}
+              {ticket.serviceContract.priorityLevel}
+            </p>
+            <p>
+              <strong>SLA:</strong>{' '}
+              {ticket.serviceContract.slaHours} hrs
+            </p>
           </section>
 
-          {/* Incidente */}
+          {/* INCIDENTE */}
           <section className="ticket-section">
             <h5>Incidente</h5>
             <p><strong>Solicitante:</strong> {ticket.requestedBy ?? '-'}</p>
             <p><strong>Contacto:</strong> {ticket.contactInfo ?? '-'}</p>
             <p><strong>Ubicación del evento:</strong> {ticket.eventLocation ?? '-'}</p>
-            <p className="text-muted">{ticket.problemDescription}</p>
+            <p><strong>Inicio estimado:</strong> {formatDate(ticket.estimatedStart)}</p>
+
+            <p className="mt-2">
+              <strong>Descripción del problema:</strong><br />
+              <span className="text-muted">
+                {ticket.problemDescription}
+              </span>
+            </p>
           </section>
 
-          {/* Diagnóstico */}
+          {/* DIAGNÓSTICO */}
           <section className="ticket-section">
             <h5>Diagnóstico</h5>
-            <p className="text-muted">{ticket.initialFindings ?? '-'}</p>
-            <p className="text-muted">{ticket.probableRootCause ?? '-'}</p>
+            <p>
+              <strong>Hallazgos iniciales:</strong><br />
+              <span className="text-muted">
+                {ticket.initialFindings ?? '-'}
+              </span>
+            </p>
+            <p>
+              <strong>Causa raíz probable:</strong><br />
+              <span className="text-muted">
+                {ticket.probableRootCause ?? '-'}
+              </span>
+            </p>
           </section>
 
-          {/* Resolución */}
+          {/* RESOLUCIÓN */}
           <section className="ticket-section">
             <h5>Resolución</h5>
-            <p className="text-muted">{ticket.actionsTaken ?? '-'}</p>
-            <p className="text-muted">{ticket.additionalNotes ?? '-'}</p>
             <p>
-              <strong>Acción correctiva:</strong>{' '}
-              {ticket.correctiveAction === null
+              <strong>Acciones realizadas:</strong><br />
+              <span className="text-muted">
+                {ticket.actionsTaken ?? '-'}
+              </span>
+            </p>
+            <p>
+              <strong>Notas adicionales:</strong><br />
+              <span className="text-muted">
+                {ticket.additionalNotes ?? '-'}
+              </span>
+            </p>
+            <p>
+              <strong>Acción correctiva aplicada:</strong>{' '}
+              {ticket.correctiveAction == null
                 ? '-'
                 : ticket.correctiveAction
                 ? 'Sí'
@@ -205,43 +274,27 @@ export default function TicketView() {
             </p>
           </section>
 
-          {/* Auditoría */}
+          {/* AUDITORÍA */}
           <section className="ticket-section">
             <h5>Auditoría</h5>
-            <p>
-              <strong>Creado:</strong>{' '}
-              {new Date(ticket.createdAt).toLocaleString('es-MX')}
-            </p>
-            <p>
-              <strong>Abierto:</strong>{' '}
-              {new Date(ticket.openedAt).toLocaleString('es-MX')}
-            </p>
-
+            <p><strong>Creado:</strong> {formatDate(ticket.createdAt)}</p>
+            <p><strong>Abierto:</strong> {formatDate(ticket.openedAt)}</p>
             {ticket.resolvedAt && (
-              <p>
-                <strong>Resuelto:</strong>{' '}
-                {new Date(ticket.resolvedAt).toLocaleString('es-MX')}
-              </p>
+              <p><strong>Resuelto:</strong> {formatDate(ticket.resolvedAt)}</p>
             )}
-
             {ticket.closedAt && (
-              <p>
-                <strong>Cerrado:</strong>{' '}
-                {new Date(ticket.closedAt).toLocaleString('es-MX')}
-              </p>
+              <p><strong>Cerrado:</strong> {formatDate(ticket.closedAt)}</p>
             )}
-
             {ticket.cancelledAt && (
-              <p>
-                <strong>Cancelado:</strong>{' '}
-                {new Date(ticket.cancelledAt).toLocaleString('es-MX')}
-              </p>
+              <p><strong>Cancelado:</strong> {formatDate(ticket.cancelledAt)}</p>
             )}
-
             <p>
               <strong>Creado por:</strong>{' '}
               {ticket.createdBy?.name} ({ticket.createdBy?.email})
             </p>
+            {ticket.closedBy && (
+              <p><strong>Cerrado por:</strong> {ticket.closedBy.name}</p>
+            )}
           </section>
         </div>
       </Card>

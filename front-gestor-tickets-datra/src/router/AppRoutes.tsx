@@ -79,7 +79,7 @@ export default function AppRoutes() {
       <Route
         path="users/:id/edit"
         element={
-          <RequireRole allowedRoles={[UserRole.ADMIN]}>
+          <RequireRole allowedRoles={[UserRole.ADMIN, UserRole.INGENIERO, UserRole.TECNICO]}>
             <UserEdit />
           </RequireRole>
         }

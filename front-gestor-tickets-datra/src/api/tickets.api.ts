@@ -14,8 +14,7 @@ import type { ImpactLevel, TicketStatus } from '@/types/enums';
 /**
  * Extrae el payload real desde respuestas tipo:
  * - Ticket
- * - { data: Ticket }
- * - { success: true, data: Ticket }
+ * - { success: true, data: [] }
  */
 function extractData<T>(response: any): T {
   if (response?.data?.data !== undefined) {

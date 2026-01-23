@@ -54,7 +54,7 @@ export class ServiceContractController {
   // UPDATE (ADMIN)
   // =========================
   @Patch(':id')
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.INGENIERO)
   update(@Param('id') id: string, @Body() dto: UpdateServiceContractDto) {
     return this.service.update(Number(id), dto);
   }

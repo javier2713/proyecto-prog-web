@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { Card, Button, Spinner, Alert, Form, Modal } from 'react-bootstrap';
+import {
+  Card,
+  Button,
+  Spinner,
+  Alert,
+  Modal,
+} from 'react-bootstrap';
 
 import {
   resolveTicket,
@@ -7,6 +13,7 @@ import {
   cancelTicket,
 } from '@/api/tickets.api';
 
+import { useAuth } from '@/auth/useAuth';
 import type { TicketStatus } from '@/types/enums';
 
 /* =============================
@@ -26,12 +33,42 @@ export default function TicketEditStatus({
   status,
   onActionCompleted,
 }: TicketEditStatusProps) {
+  const { user } = useAuth();
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
+  /* =============================
+     Cancelación
+  ============================= */
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+
+  /* =============================
+     Cierre
+  ============================= */
+  const [showCloseModal, setShowCloseModal] = useState(false);
+
+  /* =============================
+     Guards de dominio
+  ============================= */
+  if (!user) return null;
+
+  const canResolve =
+    status === 'OPEN' &&
+    ['ADMIN', 'TECNICO', 'INGENIERO'].includes(user.role);
+
+  const canClose =
+    status === 'RESOLVED' &&
+    ['ADMIN', 'INGENIERO'].includes(user.role);
+
+  const canCancel =
+    ['OPEN', 'RESOLVED'].includes(status) &&
+    user.role === 'ADMIN';
+
+  const hasActions = canResolve || canClose || canCancel;
+  if (!hasActions) return null;
 
   /* =============================
      Handlers
@@ -53,7 +90,7 @@ export default function TicketEditStatus({
     }
   };
 
-  const handleClose = async () => {
+  const handleCloseConfirm = async () => {
     try {
       setLoading(true);
       setError(null);
@@ -61,6 +98,7 @@ export default function TicketEditStatus({
 
       await closeTicket(ticketId);
 
+      setShowCloseModal(false);
       setSuccess('Ticket cerrado correctamente.');
       onActionCompleted?.();
     } catch {
@@ -83,9 +121,9 @@ export default function TicketEditStatus({
 
       await cancelTicket(ticketId, cancelReason.trim());
 
-      setSuccess('Ticket cancelado correctamente.');
       setShowCancelModal(false);
       setCancelReason('');
+      setSuccess('Ticket cancelado correctamente.');
       onActionCompleted?.();
     } catch {
       setError('No fue posible cancelar el ticket.');
@@ -93,16 +131,6 @@ export default function TicketEditStatus({
       setLoading(false);
     }
   };
-
-  /* =============================
-     Render Guards
-  ============================= */
-  const hasActions =
-    status === 'OPEN' || status === 'RESOLVED';
-
-  if (!hasActions) {
-    return null;
-  }
 
   /* =============================
      Render
@@ -117,38 +145,76 @@ export default function TicketEditStatus({
           {success && <Alert variant="success">{success}</Alert>}
 
           <div className="d-flex gap-2 justify-content-end">
-            {status === 'OPEN' && (
-              <>
-                <Button
-                  variant="primary"
-                  onClick={handleResolve}
-                  disabled={loading}
-                >
-                  {loading ? <Spinner size="sm" /> : 'Resolver'}
-                </Button>
-
-                <Button
-                  variant="danger"
-                  onClick={() => setShowCancelModal(true)}
-                  disabled={loading}
-                >
-                  Cancelar
-                </Button>
-              </>
-            )}
-
-            {status === 'RESOLVED' && (
+            {canResolve && (
               <Button
-                variant="success"
-                onClick={handleClose}
+                variant="primary"
+                onClick={handleResolve}
                 disabled={loading}
               >
-                {loading ? <Spinner size="sm" /> : 'Cerrar'}
+                {loading ? <Spinner size="sm" /> : 'Resolver'}
+              </Button>
+            )}
+
+            {canClose && (
+              <Button
+                variant="success"
+                onClick={() => setShowCloseModal(true)}
+                disabled={loading}
+              >
+                Cerrar
+              </Button>
+            )}
+
+            {canCancel && (
+              <Button
+                variant="danger"
+                onClick={() => setShowCancelModal(true)}
+                disabled={loading}
+              >
+                Cancelar
               </Button>
             )}
           </div>
         </Card.Body>
       </Card>
+
+      {/* =============================
+          Modal Cierre
+      ============================= */}
+      <Modal
+        show={showCloseModal}
+        onHide={() => setShowCloseModal(false)}
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title>Cerrar ticket</Modal.Title>
+        </Modal.Header>
+
+        <Modal.Body>
+          <p className="mb-0">
+            ¿Confirmas el cierre del ticket?  
+            El estado del servicio se determinará automáticamente según el contrato asociado.
+          </p>
+        </Modal.Body>
+
+        <Modal.Footer>
+          <Button
+            variant="secondary"
+            onClick={() => setShowCloseModal(false)}
+            disabled={loading}
+          >
+            Volver
+          </Button>
+
+          <Button
+            variant="success"
+            onClick={handleCloseConfirm}
+            disabled={loading}
+          >
+            {loading ? <Spinner size="sm" /> : 'Confirmar cierre'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       {/* =============================
           Modal Cancelación
@@ -163,16 +229,14 @@ export default function TicketEditStatus({
         </Modal.Header>
 
         <Modal.Body>
-          <Form.Group>
-            <Form.Label>Motivo de cancelación</Form.Label>
-            <Form.Control
-              as="textarea"
-              rows={3}
-              value={cancelReason}
-              onChange={(e) => setCancelReason(e.target.value)}
-              disabled={loading}
-            />
-          </Form.Group>
+          <textarea
+            className="form-control"
+            rows={3}
+            placeholder="Motivo de cancelación"
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            disabled={loading}
+          />
         </Modal.Body>
 
         <Modal.Footer>

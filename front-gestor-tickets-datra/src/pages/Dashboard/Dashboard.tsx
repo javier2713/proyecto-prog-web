@@ -6,10 +6,7 @@ import { useAuth } from '@/auth/useAuth';
 import { getTickets } from '@/api/tickets.api';
 
 import type { Ticket } from '@/types/ticket-types/ticket.types';
-import {
-  TicketStatus,
-  ImpactLevel,
-} from '@/types/enums';
+import { TicketStatus, ImpactLevel } from '@/types/enums';
 
 import './Dashboard.css';
 import vacio from '@/assets/vacio.png';
@@ -68,7 +65,12 @@ export default function Dashboard() {
         setLoading(true);
 
         const data = await getTickets({
-          search: rfc || undefined,
+          // 🔴 CLAVE: Dashboard SIEMPRE GLOBAL
+          scope: 'all',
+
+          // 🔴 RFC real (NO search)
+          rfc: rfc || undefined,
+
           status: statusFilter || undefined,
           impact: impactLevel || undefined,
           from: from || undefined,
@@ -121,10 +123,6 @@ export default function Dashboard() {
     sortMode,
   ]);
 
-  /**
-   * Render neutro mientras se hidrata el usuario
-   * (NO return null)
-   */
   if (status !== 'authenticated' || !user) {
     return <div className="dashboard" />;
   }
@@ -262,15 +260,11 @@ export default function Dashboard() {
           <Card className="p-3 shadow-sm h-100">
             <h5>Actividad reciente</h5>
 
-            {loading && (
-              <p className="text-muted">Cargando actividad…</p>
-            )}
+            {loading && <p className="text-muted">Cargando actividad…</p>}
 
             {!loading && tickets.length === 0 && (
               <>
-                <p className="text-muted">
-                  No hay actividad reciente
-                </p>
+                <p className="text-muted">No hay actividad reciente</p>
                 <img
                   src={vacio}
                   alt="Datra"

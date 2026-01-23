@@ -34,6 +34,9 @@ export const MENU_ITEMS: MenuItem[] = [
   {
     label: 'Clientes',
     path: '/clients',
-    roles: [UserRole.ADMIN], 
+    roles: [
+      UserRole.ADMIN,
+      UserRole.INGENIERO
+    ], 
   },
 ];

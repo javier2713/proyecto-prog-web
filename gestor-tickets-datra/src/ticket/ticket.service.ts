@@ -62,7 +62,6 @@ export class TicketService {
         clientRfc: data.clientRfc,
         serviceContractId: data.serviceContractId,
 
-        // 🔹 FIX: persistir campos informativos
         requestedBy: data.requestedBy ?? null,
         contactInfo: data.contactInfo ?? null,
 
@@ -106,7 +105,7 @@ export class TicketService {
   }
 
   // ======================================================
-  // FIND ALL
+  // FIND ALL (FILTROS SENSIBLES Y SEGUROS)
   // ======================================================
   async findAll(filters: {
     userId: number;
@@ -133,12 +132,20 @@ export class TicketService {
       where.impactLevel = filters.impact as ImpactLevel;
     }
 
-    if (filters.code) {
-      where.code = { contains: filters.code };
+    // 🔎 Código de ticket — parcial + case-insensitive
+    if (filters.code && filters.code.trim()) {
+      where.code = {
+        contains: filters.code.trim(),
+        mode: 'insensitive',
+      };
     }
 
-    if (filters.rfc) {
-      where.clientRfc = filters.rfc;
+    // 🔎 RFC de cliente — parcial + case-insensitive
+    if (filters.rfc && filters.rfc.trim()) {
+      where.clientRfc = {
+        contains: filters.rfc.trim(),
+        mode: 'insensitive',
+      };
     }
 
     if (filters.from || filters.to) {
@@ -147,10 +154,21 @@ export class TicketService {
       if (filters.to) where.createdAt.lte = new Date(filters.to);
     }
 
-    if (filters.search) {
+    // 🔎 Búsqueda global — tolerante
+    if (filters.search && filters.search.trim()) {
       where.OR = [
-        { code: { contains: filters.search } },
-        { problemDescription: { contains: filters.search } },
+        {
+          code: {
+            contains: filters.search.trim(),
+            mode: 'insensitive',
+          },
+        },
+        {
+          problemDescription: {
+            contains: filters.search.trim(),
+            mode: 'insensitive',
+          },
+        },
       ];
     }
 
@@ -195,7 +213,6 @@ export class TicketService {
       this.prisma.ticket.update({
         where: { id },
         data: {
-          // 🔹 FIX: actualizar registro principal
           requestedBy: data.requestedBy,
           contactInfo: data.contactInfo,
           eventLocation: data.eventLocation,
@@ -257,12 +274,16 @@ export class TicketService {
   // ======================================================
   // CLOSE
   // ======================================================
-  async close(id: number, userId: number, serviceStatus?: string) {
+  async close(id: number, userId: number) {
     const ticket = await this.findOne(id);
 
     if (ticket.status !== TicketStatus.RESOLVED) {
       throw new ForbiddenException('Solo tickets RESOLVED pueden cerrarse');
     }
+
+    const serviceStatus = ticket.serviceContract?.active
+      ? 'Servicio activo al cierre del ticket'
+      : 'Servicio inactivo al cierre del ticket';
 
     const metadata = new TicketClosedMetadataDto({
       serviceStatus,
