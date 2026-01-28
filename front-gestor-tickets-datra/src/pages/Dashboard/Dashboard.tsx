@@ -129,8 +129,7 @@ export default function Dashboard() {
 
   const canViewHistory =
     user.role === 'ADMIN' ||
-    user.role === 'INGENIERO' ||
-    user.role === 'TECNICO';
+    user.role === 'INGENIERO';
 
   return (
     <div className="dashboard">
