@@ -238,15 +238,15 @@ export default function History() {
       {/* FILTROS */}
       <Card className="mb-4 shadow-sm">
         <Card.Body>
-          <Row className="g-3">
-            <Col md={3}>
+          <Row className="g-3 history-filters">
+            <Col md={3} className="history-filter-offset">
               <Form.Control
                 placeholder="Código ticket"
                 value={code}
                 onChange={e => setCode(e.target.value)}
               />
             </Col>
-            <Col md={3}>
+            <Col md={3} className="history-filter-offset">
               <Form.Control
                 placeholder="RFC cliente"
                 value={rfc}
@@ -254,6 +254,7 @@ export default function History() {
               />
             </Col>
             <Col md={3}>
+              <Form.Label className="mb-1">Desde</Form.Label>
               <Form.Control
                 type="datetime-local"
                 value={from}
@@ -261,6 +262,7 @@ export default function History() {
               />
             </Col>
             <Col md={3}>
+              <Form.Label className="mb-1">Hasta</Form.Label>
               <Form.Control
                 type="datetime-local"
                 value={to}
@@ -273,10 +275,10 @@ export default function History() {
 
       {/* EXPORT */}
       <div className="d-flex justify-content-end gap-2 mb-3">
-        <Button size="sm" variant="outline-secondary" onClick={exportCSV} disabled={!history.length}>
+        <Button size="sm" variant="primary" onClick={exportCSV} disabled={!history.length}>
           CSV
         </Button>
-        <Button size="sm" variant="outline-secondary" onClick={exportPDF} disabled={!history.length}>
+        <Button size="sm" variant="primary" onClick={exportPDF} disabled={!history.length}>
           PDF
         </Button>
       </div>
@@ -376,3 +378,4 @@ export default function History() {
     </div>
   );
 }
+
