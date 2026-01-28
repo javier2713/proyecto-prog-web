@@ -203,7 +203,7 @@ export default function ClientView() {
             {isAdmin && (
               <>
                 <Button
-                  variant="outline-primary"
+                  variant="primary"
                   onClick={() =>
                     navigate(`/clients/${client.rfc}/edit`)
                   }
@@ -214,8 +214,8 @@ export default function ClientView() {
                 <Button
                   variant={
                     client.active
-                      ? 'outline-danger'
-                      : 'outline-success'
+                      ? 'danger'
+                      : 'success'
                   }
                   onClick={toggleActive}
                   disabled={updating}
@@ -315,24 +315,47 @@ export default function ClientView() {
 
             <Form.Group className="mb-3">
               <Form.Label>Prioridad</Form.Label>
-              <Form.Control
-                type="number"
+              <Form.Select
                 name="priorityLevel"
-                min={1}
                 value={contractForm.priorityLevel}
                 onChange={handleContractChange}
-              />
+              >
+                <option value="">Seleccionar prioridad</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </Form.Select>
             </Form.Group>
 
             <Form.Group>
               <Form.Label>SLA (horas)</Form.Label>
-              <Form.Control
-                type="number"
+              <Form.Select
                 name="slaHours"
-                min={1}
                 value={contractForm.slaHours}
                 onChange={handleContractChange}
-              />
+                onWheel={(e: React.WheelEvent<HTMLSelectElement>) => {
+                  e.preventDefault();
+                  const currentValue = contractForm.slaHours;
+                  const direction = e.deltaY > 0 ? 1 : -1;
+                  const newValue = Math.max(
+                    1,
+                    Math.min(24, currentValue + direction)
+                  );
+                  setContractForm(prev => ({
+                    ...prev,
+                    slaHours: newValue,
+                  }));
+                }}
+                style={{ cursor: 'ns-resize' }}
+              >
+                {Array.from({ length: 24 }, (_, i) => i + 1).map(hour => (
+                  <option key={hour} value={hour}>
+                    {hour} {hour === 1 ? 'hora' : 'horas'}
+                  </option>
+                ))}
+              </Form.Select>
             </Form.Group>
           </Form>
         </Modal.Body>

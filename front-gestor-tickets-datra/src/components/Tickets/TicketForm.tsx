@@ -1,7 +1,10 @@
-import { useMemo } from 'react';
-import { Formik, Form, Field, ErrorMessage } from 'formik';
+import { useMemo, useState, useEffect } from 'react';
+import { Formik, Form, Field, ErrorMessage, useFormikContext } from 'formik';
 import * as Yup from 'yup';
 import { Button, Spinner } from 'react-bootstrap';
+
+import { searchClients } from '@/api/clients.api';
+import { getServiceContractsByClient } from '@/api/service-contracts.api';
 
 import type {
   CreateTicketDTO,
@@ -9,6 +12,8 @@ import type {
 } from '@/types/ticket-types/ticket.dto';
 
 import type { ImpactLevel } from '@/types/enums';
+import type { Client } from '@/types/clients-types/clients.types';
+import type { ServiceContract } from '@/types/service-contract-types/service-contract.types';
 
 import './TicketForm.css';
 
@@ -66,6 +71,166 @@ const buildSchema = (mode: 'create' | 'edit') =>
   });
 
 /* =============================
+   Componente de Búsqueda RFC
+============================= */
+function RfcSearchField({ isEdit }: { isEdit: boolean }) {
+  const { values, setFieldValue } = useFormikContext<CreateTicketDTO | UpdateTicketDTO>();
+  const [searchResults, setSearchResults] = useState<Client[]>([]);
+  const [contracts, setContracts] = useState<ServiceContract[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
+
+  // Búsqueda de clientes mientras escribe
+  useEffect(() => {
+    const searchRfc = async () => {
+      const query = values.clientRfc || '';
+      
+      if (isEdit || query.length < 1) {
+        setSearchResults([]);
+        setShowDropdown(false);
+        return;
+      }
+
+      try {
+        setSearching(true);
+        const results = await searchClients(query);
+        setSearchResults(results);
+        setShowDropdown(results.length > 0);
+      } catch {
+        setSearchResults([]);
+        setShowDropdown(false);
+      } finally {
+        setSearching(false);
+      }
+    };
+
+    const timer = setTimeout(searchRfc, 300);
+    return () => clearTimeout(timer);
+  }, [values.clientRfc, isEdit]);
+
+  // Cuando se selecciona un RFC del dropdown
+  const handleRfcSelect = async (client: Client) => {
+    setFieldValue('clientRfc', client.rfc);
+    setShowDropdown(false);
+    setSearchResults([]);
+
+    try {
+      const clientContracts = await getServiceContractsByClient(client.rfc);
+      setContracts(clientContracts.filter(c => c.active));
+      
+      // Si solo hay 1 contrato, seleccionarlo automáticamente
+      if (clientContracts.length === 1) {
+        setFieldValue('serviceContractId', clientContracts[0].id);
+      } else {
+        setFieldValue('serviceContractId', '');
+      }
+    } catch {
+      setContracts([]);
+    }
+  };
+
+  return (
+    <>
+      <div className="col-md-6 mb-3" style={{ position: 'relative' }}>
+        <label className="form-label">RFC del cliente</label>
+        
+        {/* Input con autocompletado */}
+        <Field
+          name="clientRfc"
+          className="form-control"
+          disabled={isEdit}
+          autoComplete="off"
+          placeholder="Escriba el RFC para buscar..."
+          style={{ textTransform: 'uppercase' }}
+        />
+        
+        <ErrorMessage
+          name="clientRfc"
+          component="div"
+          className="text-danger small"
+        />
+
+        {/* Dropdown con resultados */}
+        {!isEdit && showDropdown && searchResults.length > 0 && (
+          <div
+            style={{
+              position: 'absolute',
+              top: '100%',
+              left: '15px',
+              right: '15px',
+              zIndex: 1000,
+              backgroundColor: 'white',
+              border: '1px solid #dee2e6',
+              borderRadius: '0.375rem',
+              marginTop: '4px',
+              maxHeight: '250px',
+              overflowY: 'auto',
+              boxShadow: '0 0.5rem 1rem rgba(0,0,0,0.15)',
+            }}
+          >
+            {searchResults.map((client) => (
+              <div
+                key={client.rfc}
+                onClick={() => handleRfcSelect(client)}
+                style={{
+                  padding: '0.75rem 1rem',
+                  cursor: 'pointer',
+                  borderBottom: '1px solid #f1f3f5',
+                  transition: 'background-color 0.15s ease',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = '#f8f9fa';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = 'white';
+                }}
+              >
+                <div style={{ fontWeight: 600, color: '#2563eb' }}>
+                  {client.rfc}
+                </div>
+                <div style={{ fontSize: '0.875rem', color: '#6c757d' }}>
+                  {client.companyName || client.businessName}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {searching && (
+          <div className="text-muted small mt-1">
+            <Spinner size="sm" /> Buscando...
+          </div>
+        )}
+      </div>
+
+      <div className="col-md-6 mb-3">
+        <label className="form-label">Contrato de servicio</label>
+        <Field
+          as="select"
+          name="serviceContractId"
+          className="form-control"
+          disabled={isEdit || contracts.length === 0}
+        >
+          <option value="">
+            {contracts.length === 0 ? 'Seleccione RFC primero' : 'Seleccionar contrato'}
+          </option>
+          {contracts.map((contract) => (
+            <option key={contract.id} value={contract.id}>
+              {contract.name.replace(/_/g, ' ')} (Prioridad: {contract.priorityLevel})
+            </option>
+          ))}
+        </Field>
+        <ErrorMessage
+          name="serviceContractId"
+          component="div"
+          className="text-danger small"
+        />
+      </div>
+    </>
+  );
+}
+
+/* =============================
    Componente
 ============================= */
 export default function TicketForm({
@@ -96,7 +261,7 @@ export default function TicketForm({
           {/* =============================
               Información general
           ============================== */}
-          <h5 className="form-section">Información general</h5>
+          <h5 className="form-section">INFORMACIÓN GENERAL</h5>
 
           <div className="row">
             <div className="col-md-6 mb-3">
@@ -122,36 +287,7 @@ export default function TicketForm({
           <h5 className="form-section">Cliente y servicio</h5>
 
           <div className="row">
-            <div className="col-md-6 mb-3">
-              <label className="form-label">RFC del cliente</label>
-              <Field
-                name="clientRfc"
-                className="form-control"
-                readOnly={isEdit}
-                disabled={isEdit}
-              />
-              <ErrorMessage
-                name="clientRfc"
-                component="div"
-                className="text-danger small"
-              />
-            </div>
-
-            <div className="col-md-6 mb-3">
-              <label className="form-label">Contrato de servicio</label>
-              <Field
-                name="serviceContractId"
-                type="number"
-                className="form-control"
-                readOnly={isEdit}
-                disabled={isEdit}
-              />
-              <ErrorMessage
-                name="serviceContractId"
-                component="div"
-                className="text-danger small"
-              />
-            </div>
+            <RfcSearchField isEdit={isEdit} />
           </div>
 
           {/* =============================

@@ -39,4 +39,87 @@ h1, h2, h3, h4, h5, h6 {
 button {
   font-family: inherit;
   cursor: pointer;
+  transition: transform 0.2s ease-in-out;
+}
+
+/* Animación hover - se hace más grande */
+button:hover {
+  transform: scale(1.1);
+}
+
+/* Animación click/active - se comprime suavemente */
+button:active {
+  transform: scale(0.95);
+}
+
+/* ================================
+   ANIMACIONES GLOBALES
+================================ */
+
+/* Keyframes para fade in desde arriba */
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Aplicar animación a Cards */
+.card {
+  animation: fadeInDown 0.5s ease-in-out;
+}
+
+/* Aplicar animación a Tables */
+.table {
+  animation: fadeInDown 0.5s ease-in-out;
+}
+
+/* Aplicar animación a Alerts */
+.alert {
+  animation: fadeInDown 0.5s ease-in-out;
+}
+
+/* Aplicar animación a Spinners */
+.spinner-border {
+  animation: fadeInDown 0.5s ease-in-out;
+}
+
+/* ================================
+   DROPDOWNS Y SELECTS
+================================ */
+
+/* Selects de Bootstrap */
+.form-select {
+  transition: all 0.2s ease-in-out;
+  cursor: pointer;
+}
+
+.form-select:hover {
+  transform: scale(1.02);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.form-select:focus {
+  transform: scale(1.02);
+}
+
+/* Dropdown toggles */
+.dropdown-toggle {
+  transition: all 0.2s ease-in-out;
+  cursor: pointer;
+}
+
+.dropdown-toggle:hover {
+  transform: scale(1.05);
+}
+
+.dropdown-toggle:active {
+  transform: scale(0.95);
+}
+button:active {
+  transform: scale(0.95);
 }

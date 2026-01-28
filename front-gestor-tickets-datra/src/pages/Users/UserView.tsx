@@ -152,9 +152,7 @@ export default function UserView() {
           <div className="d-flex justify-content-between mt-4">
             <Button
               variant="secondary"
-              onClick={() =>
-                navigate(isAdmin ? '/users' : '/dashboard')
-              }
+              onClick={() => navigate(-1)}
             >
               Volver
             </Button>
@@ -162,7 +160,7 @@ export default function UserView() {
             <div className="d-flex gap-2">
               {(isSelf || isAdmin) && (
                 <Button
-                  variant="outline-primary"
+                  variant="primary"
                   onClick={() =>
                     navigate(`/users/${user.id}/edit`)
                   }
@@ -175,8 +173,8 @@ export default function UserView() {
                 <Button
                   variant={
                     user.active
-                      ? 'outline-danger'
-                      : 'outline-success'
+                      ? 'danger'
+                      : 'success'
                   }
                   disabled={updating}
                   onClick={toggleActive}

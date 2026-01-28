@@ -16,6 +16,7 @@ import type { User } from '@/types/user.types';
 import type { UserRole } from '@/types/enums';
 
 import './Users.css';
+import usuariosImg from '@/assets/usuarios.png';
 
 /* =============================
    Roles visuales
@@ -80,6 +81,26 @@ export default function Users() {
   };
 
   /* =============================
+     Reactivate user (ADMIN)
+     v2.0.0
+  ============================= */
+  const handleReactivate = async (id: number) => {
+    const confirmed = window.confirm(
+      '¿Reactivar este usuario? Podrá iniciar sesión nuevamente.',
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await updateUserByAdmin(id, { active: true });
+      setSuccess('Usuario reactivado correctamente');
+      loadUsers();
+    } catch {
+      setError('No fue posible reactivar el usuario');
+    }
+  };
+
+  /* =============================
      Filtro local (SAFE)
   ============================= */
   const safeUsers = Array.isArray(users) ? users : [];
@@ -95,15 +116,25 @@ export default function Users() {
   });
 
   return (
-    <Card className="users p-3 shadow-sm">
-      {/* Header */}
-      <div className="users-header">
-        <h4 className="mb-0">Usuarios del sistema</h4>
-
-        <Button onClick={() => navigate('/users/create')}>
-          + Nuevo usuario
-        </Button>
+    <div className="users">
+      <div className="d-flex align-items-center gap-2 mb-4">
+        <h2 className="mb-0">Usuarios del sistema</h2>
+        <img
+          src={usuariosImg}
+          alt="Usuarios"
+          style={{ height: '50px', width: 'auto' }}
+        />
       </div>
+
+      <Card className="p-3 shadow-sm">
+        {/* Header */}
+        <div className="users-header">
+          <div></div>
+
+          <Button onClick={() => navigate('/users/create')}>
+            + Nuevo usuario
+          </Button>
+        </div>
 
       {/* Alerts */}
       {error && (
@@ -177,6 +208,8 @@ export default function Users() {
               <tr
                 key={user.id}
                 className={!user.active ? 'table-secondary' : undefined}
+                onClick={() => navigate(`/users/${user.id}`)}
+                style={{ cursor: 'pointer' }}
               >
                 <td>{user.name}</td>
                 <td>{user.email}</td>
@@ -194,7 +227,7 @@ export default function Users() {
                 <td className="text-end">
                   <Button
                     size="sm"
-                    variant="outline-primary"
+                    variant="primary"
                     className="me-2"
                     onClick={() =>
                       navigate(`/users/${user.id}`)
@@ -203,15 +236,25 @@ export default function Users() {
                     Ver
                   </Button>
 
-                  {user.active && (
+                  {user.active ? (
                     <Button
                       size="sm"
-                      variant="outline-danger"
+                      variant="danger"
                       onClick={() =>
                         handleDeactivate(user.id)
                       }
                     >
                       Desactivar
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="success"
+                      onClick={() =>
+                        handleReactivate(user.id)
+                      }
+                    >
+                      Reactivar
                     </Button>
                   )}
                 </td>
@@ -220,6 +263,7 @@ export default function Users() {
           </tbody>
         </Table>
       )}
-    </Card>
+      </Card>
+    </div>
   );
 }

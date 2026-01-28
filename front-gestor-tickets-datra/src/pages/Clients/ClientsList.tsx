@@ -22,6 +22,9 @@ import type { Client } from '@/types/clients-types/clients.types';
 import { useAuth } from '@/auth/useAuth';
 import { UserRole } from '@/types/enums';
 
+import './ClientsList.css';
+import clientesImg from '@/assets/clientes.png';
+
 export default function ClientsList() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -120,17 +123,27 @@ export default function ClientsList() {
   };
 
   return (
-    <Card className="p-3 shadow-sm">
-      {/* Header */}
-      <div className="d-flex justify-content-between align-items-center mb-3">
-        <h4 className="mb-0">Clientes</h4>
-
-        {isAdmin && (
-          <Button onClick={() => navigate('/clients/create')}>
-            + Nuevo cliente
-          </Button>
-        )}
+    <div className="clients-list">
+      <div className="d-flex align-items-center gap-2 mb-4">
+        <h2 className="mb-0">Clientes</h2>
+        <img
+          src={clientesImg}
+          alt="Clientes"
+          style={{ height: '50px', width: 'auto' }}
+        />
       </div>
+
+      <Card className="p-3 shadow-sm">
+        {/* Header */}
+        <div className="d-flex justify-content-between align-items-center mb-3">
+          <div></div>
+
+          {isAdmin && (
+            <Button onClick={() => navigate('/clients/create')}>
+              + Nuevo cliente
+            </Button>
+          )}
+        </div>
 
       {/* Filters */}
       <Row className="mb-3">
@@ -188,7 +201,11 @@ export default function ClientsList() {
 
           <tbody>
             {filteredClients.map(client => (
-              <tr key={client.rfc}>
+              <tr 
+                key={client.rfc}
+                onClick={() => navigate(`/clients/${client.rfc}`)}
+                style={{ cursor: 'pointer' }}
+              >
                 <td>{client.rfc}</td>
 
                 <td>
@@ -210,7 +227,7 @@ export default function ClientsList() {
                 <td className="text-end d-flex gap-2 justify-content-end">
                   <Button
                     size="sm"
-                    variant="outline-primary"
+                    variant="primary"
                     onClick={() =>
                       navigate(`/clients/${client.rfc}`)
                     }
@@ -223,8 +240,8 @@ export default function ClientsList() {
                       size="sm"
                       variant={
                         client.active
-                          ? 'outline-danger'
-                          : 'outline-success'
+                          ? 'danger'
+                          : 'success'
                       }
                       disabled={updatingRfc === client.rfc}
                       onClick={() =>
@@ -242,6 +259,7 @@ export default function ClientsList() {
           </tbody>
         </Table>
       )}
-    </Card>
+      </Card>
+    </div>
   );
 }

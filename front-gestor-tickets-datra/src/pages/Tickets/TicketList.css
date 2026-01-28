@@ -3,9 +3,9 @@
 ========================== */
 
 .ticket-list {
-  background-color: #ffffff;
+  background-color: transparent;
   border-radius: 10px;
-  padding: 1.25rem;
+  padding: 0;
 }
 
 /* ==========================

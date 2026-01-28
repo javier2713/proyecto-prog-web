@@ -117,14 +117,14 @@ export default function TicketView() {
       <div className="ticket-view-actions">
         <div className="left-actions">
           <Button
-            variant="outline-secondary"
+            variant="secondary"
             onClick={() => navigate('/tickets')}
           >
             Volver
           </Button>
 
           <Button
-            variant="outline-primary"
+            variant="primary"
             onClick={handleExportPdf}
           >
             Exportar PDF

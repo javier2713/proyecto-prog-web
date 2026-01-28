@@ -187,7 +187,7 @@ export default function ContractView() {
 
           {isAdmin && (
             <Button
-              variant="outline-primary"
+              variant="primary"
               onClick={() =>
                 navigate(`/contracts/${contract.id}/edit`)
               }

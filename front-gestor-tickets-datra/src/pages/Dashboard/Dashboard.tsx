@@ -10,6 +10,7 @@ import { TicketStatus, ImpactLevel } from '@/types/enums';
 
 import './Dashboard.css';
 import vacio from '@/assets/vacio.png';
+import dashboardImg from '@/assets/dashboard.png';
 
 /* =============================
    LABELS Y COLORES
@@ -133,7 +134,14 @@ export default function Dashboard() {
 
   return (
     <div className="dashboard">
-      <h2 className="mb-4">Dashboard</h2>
+      <div className="d-flex align-items-center gap-2 mb-4">
+        <h2 className="mb-0">Dashboard</h2>
+        <img 
+          src={dashboardImg} 
+          alt="Dashboard" 
+          style={{ height: '50px', width: 'auto' }}
+        />
+      </div>
 
       <Row className="g-3">
         {/* ======================
@@ -234,7 +242,7 @@ export default function Dashboard() {
 
             {canViewHistory && (
               <button
-                className="btn btn-outline-secondary w-100"
+                className="btn btn-primary w-100"
                 onClick={() => navigate('/historial')}
               >
                 Ver historial
@@ -243,7 +251,7 @@ export default function Dashboard() {
 
             {canViewHistory && (
               <button
-                className="btn btn-outline-primary w-100 mt-2"
+                className="btn btn-primary w-100 mt-2"
                 onClick={() => navigate('/dashboard/analytics')}
               >
                 📊 Ver análisis

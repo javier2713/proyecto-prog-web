@@ -16,6 +16,7 @@ import type { Ticket } from '@/types/ticket-types/ticket.types';
 import type { TicketStatus, ImpactLevel } from '@/types/enums';
 
 import './TicketList.css';
+import ticketsImg from '@/assets/tickets.png';
 
 /* =============================
    Labels y colores
@@ -99,31 +100,41 @@ export default function TicketList() {
   }
 
   return (
-    <Card className="ticket-list p-3 shadow-sm">
-      {/* ======================
-          HEADER
-      ====================== */}
-      <div className="ticket-list-header">
-        <h4 className="mb-0">
+    <div className="ticket-list">
+      <div className="d-flex align-items-center gap-2 mb-4">
+        <h2 className="mb-0">
           {user.role === 'ADMIN'
             ? 'Tickets del Sistema'
             : 'Mis tickets'}
-        </h4>
-
-        <div className="d-flex gap-2">
-          <Button
-            variant="outline-secondary"
-            onClick={loadTickets}
-            disabled={loading}
-          >
-            ⟳ Refrescar
-          </Button>
-
-          <Button onClick={() => navigate('/tickets/create')}>
-            + Nuevo ticket
-          </Button>
-        </div>
+        </h2>
+        <img
+          src={ticketsImg}
+          alt="Tickets"
+          style={{ height: '50px', width: 'auto' }}
+        />
       </div>
+
+      <Card className="p-3 shadow-sm">
+        {/* ======================
+            HEADER
+        ====================== */}
+        <div className="ticket-list-header">
+          <div></div>
+
+          <div className="d-flex gap-2">
+            <Button
+              variant="outline-secondary"
+              onClick={loadTickets}
+              disabled={loading}
+            >
+              ⟳ Refrescar
+            </Button>
+
+            <Button onClick={() => navigate('/tickets/create')}>
+              + Nuevo ticket
+            </Button>
+          </div>
+        </div>
 
       {/* ======================
           FILTROS
@@ -212,7 +223,11 @@ export default function TicketList() {
 
           <tbody>
             {tickets.map((ticket) => (
-              <tr key={ticket.id}>
+              <tr 
+                key={ticket.id}
+                onClick={() => navigate(`/tickets/${ticket.id}`)}
+                style={{ cursor: 'pointer' }}
+              >
                 <td>
                   <strong>{ticket.code}</strong>
                 </td>
@@ -246,7 +261,7 @@ export default function TicketList() {
                 <td className="text-end">
                   <Button
                     size="sm"
-                    variant="outline-primary"
+                    variant="primary"
                     onClick={() =>
                       navigate(`/tickets/${ticket.id}`)
                     }
@@ -259,6 +274,7 @@ export default function TicketList() {
           </tbody>
         </Table>
       )}
-    </Card>
+      </Card>
+    </div>
   );
 }
