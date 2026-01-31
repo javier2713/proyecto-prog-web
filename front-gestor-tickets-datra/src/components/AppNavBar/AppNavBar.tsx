@@ -9,6 +9,7 @@ import {
 
 import { useAuth } from '@/auth/useAuth';
 import { MENU_ITEMS } from './menu.config';
+import { LibreNmsBell } from './LibreNmsBell';
 
 import './AppNavBar.css';
 
@@ -87,6 +88,7 @@ export default function AppNavBar() {
               USUARIO
           ====================== */}
           <Nav className="nav-user">
+             <LibreNmsBell />
             <NavDropdown
               align="end"
               title={

@@ -1,30 +1,37 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
+  Param,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
+
+import { LibreNmsAlertUpdateDto } from './dto/librenms-alert-update.dto';
 
 import { LibreNmsService } from './libre-nms.service';
 import { LibreNmsCreateTicketDto } from './dto/librenms-create-ticket.dto';
 import { LibreNmsAlertClearDto } from './dto/librenms-alert-clear.dto';
 
 import { LibreNmsGuard } from './guards/librenms.guard';
+import { Public } from 'src/auth/public.decorator';
 
+@Public()
 @Controller('integrations/librenms')
-@UseGuards(LibreNmsGuard)
 export class LibreNmsController {
   constructor(private readonly libreNmsService: LibreNmsService) {}
 
   // ======================================================
   // ALERTA ACTIVA (FIRING)
   // ======================================================
-  // ✔ LibreNMS notifica anomalía
-  // ✔ Se crea ticket técnico automático
-  // ✔ Idempotente
+  // ✔ LibreNMS notifica alerta activa
+  // ✔ Persistencia idempotente
+  // ✔ NO crea tickets
   // ======================================================
+  @UseGuards(LibreNmsGuard)
   @Post('alert')
   @HttpCode(HttpStatus.ACCEPTED)
   async registerAlert(
@@ -35,11 +42,38 @@ export class LibreNmsController {
   }
 
   // ======================================================
+  // ALERTAS ACTIVAS (UI)
+  // ======================================================
+  // ✔ Campana / dashboard
+  // ✔ Solo alertas no resueltas
+  // ======================================================
+  @Get('alerts/active')
+  @HttpCode(HttpStatus.OK)
+  async getActiveAlerts() {
+    return this.libreNmsService.getActiveAlerts();
+  }
+
+  // ======================================================
+  // ACTUALIZAR ALERTA (UI)
+  // ======================================================
+  // ✔ Marcar como leída
+  // ✔ Marcar como resuelta
+  // ======================================================
+  @Patch('alerts/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async updateAlert(
+    @Param('id') id: string,
+    @Body() dto: LibreNmsAlertUpdateDto,
+  ): Promise<void> {
+    await this.libreNmsService.updateAlert(id, dto);
+  }
+
+  // ======================================================
   // ALERTA RECUPERADA / CLEARED
   // ======================================================
+  // ✔ Marca alerta como resuelta
   // ✔ Solo auditoría
-  // ✔ NO cierra ticket
-  // ✔ NO cambia estado
+  // ✔ NO impacta tickets
   // ======================================================
   @Post('alert/clear')
   @HttpCode(HttpStatus.ACCEPTED)
