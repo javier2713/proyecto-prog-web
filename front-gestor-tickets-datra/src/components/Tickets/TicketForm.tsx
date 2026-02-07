@@ -1,156 +1,234 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Formik, Form, Field, ErrorMessage, FormikHelpers } from 'formik';
+import { useMemo, useState, useEffect } from 'react';
+import { Formik, Form, Field, ErrorMessage, useFormikContext } from 'formik';
 import * as Yup from 'yup';
 import { Button, Spinner } from 'react-bootstrap';
 
 import { searchClients } from '@/api/clients.api';
+import { getServiceContractsByClient } from '@/api/service-contracts.api';
+
 import type {
-  TicketFormValues,
-  TicketClient,
-} from '@/types/ticket.types';
+  CreateTicketDTO,
+  UpdateTicketDTO,
+} from '@/types/ticket-types/ticket.dto';
+
+import type { ImpactLevel } from '@/types/enums';
+import type { Client } from '@/types/clients-types/clients.types';
+import type { ServiceContract } from '@/types/service-contract-types/service-contract.types';
 
 import './TicketForm.css';
-
-/* =============================
-   Constantes
-============================= */
-const EMPTY_CLIENT: TicketClient = {
-  rfc: '',
-  companyName: '',
-  businessName: '',
-  location: '',
-};
-
-// 🔥 MAPPER: impactLevel → priority (para backend)
-const impactToPriorityMap: Record<string, 'LOW' | 'MEDIUM' | 'HIGH'> = {
-  LOW: 'LOW',
-  MEDIUM: 'MEDIUM',
-  HIGH: 'HIGH',
-  CRITICAL: 'HIGH',
-  INFO: 'LOW',
-};
-
 
 /* =============================
    Props
 ============================= */
 interface TicketFormProps {
   mode: 'create' | 'edit';
-  initialValues: TicketFormValues;
-  onSubmit: (values: TicketFormValues) => Promise<void>;
+  initialValues: CreateTicketDTO | UpdateTicketDTO;
+  onSubmit: (
+    values: CreateTicketDTO | UpdateTicketDTO,
+  ) => Promise<void>;
   submitting?: boolean;
 }
-/* =============================
-   Servicios ofrecidos
-============================= */
-const SERVICE_AFFECTED_OPTIONS = [
-  {
-    group: 'Internet dedicado',
-    options: [
-      'Internet dedicado 100 Mbps',
-      'Internet dedicado 200 Mbps',
-      'Internet dedicado 500 Mbps',
-      'Internet dedicado 1 Gbps',
-      'Internet dedicado 2 Gbps',
-      'Internet dedicado 4 Gbps',
-      'Internet dedicado 10 Gbps',
-    ],
-  },
-  {
-    group: 'Internet compartido',
-    options: [
-      'Internet compartido 100 Mbps',
-      'Internet compartido 200 Mbps',
-      'Internet compartido 500 Mbps',
-      'Internet compartido 1 Gbps',
-      'Internet compartido 2 Gbps',
-      'Internet compartido 4 Gbps',
-      'Internet compartido 10 Gbps',
-    ],
-  },
-  {
-    group: 'Enlaces',
-    options: ['Enlace punto a punto'],
-  },
-];
 
 /* =============================
-   Validación dinámica
+   Validación (1:1 con DTO)
 ============================= */
 const buildSchema = (mode: 'create' | 'edit') =>
   Yup.object({
-    requestedBy: Yup.string().required('Campo obligatorio'),
-    contact: Yup.string().required('Campo obligatorio'),
-    clientType: Yup.string().required('Selecciona un tipo'),
-
-    client:
+    clientRfc:
       mode === 'create'
-        ? Yup.object({
-            rfc: Yup.string().required('RFC obligatorio'),
-            companyName: Yup.string().required('Razón social obligatoria'),
-            businessName: Yup.string().required('Nombre comercial obligatorio'),
-          })
-        : Yup.mixed().notRequired(),
+        ? Yup.string().required('RFC obligatorio')
+        : Yup.string().notRequired(),
 
-    serviceAffected: Yup.string().required('Campo obligatorio'),
-    problemDesc: Yup.string().required('Describe el problema'),
-    impactLevel: Yup.string().required('Selecciona el impacto'),
+    serviceContractId:
+      mode === 'create'
+        ? Yup.number()
+            .required('Contrato obligatorio')
+            .typeError('Contrato inválido')
+        : Yup.number().notRequired(),
 
-    status:
-      mode === 'edit'
-        ? Yup.string().required('Selecciona el estatus')
-        : Yup.mixed().notRequired(),
+    requestedBy: Yup.string().nullable(),
+    contactInfo: Yup.string().nullable(),
+
+    impactLevel:
+      mode === 'create'
+        ? Yup.mixed<ImpactLevel>().required('Impacto obligatorio')
+        : Yup.mixed<ImpactLevel>().notRequired(),
+
+    problemDescription:
+      mode === 'create'
+        ? Yup.string().required('Describe el problema')
+        : Yup.string().notRequired(),
+
+    eventLocation: Yup.string().nullable(),
+    estimatedStart: Yup.string().nullable(),
+
+    initialFindings: Yup.string().nullable(),
+    probableRootCause: Yup.string().nullable(),
+
+    actionsTaken: Yup.string().nullable(),
+    additionalNotes: Yup.string().nullable(),
+    correctiveAction: Yup.boolean().nullable(),
   });
 
 /* =============================
-   Normalización payload
+   Componente de Búsqueda RFC
 ============================= */
-function normalizePayload(
-  mode: 'create' | 'edit',
-  values: TicketFormValues
-): TicketFormValues {
-  const payload: any = { ...values };
+function RfcSearchField({ isEdit }: { isEdit: boolean }) {
+  const { values, setFieldValue } = useFormikContext<CreateTicketDTO | UpdateTicketDTO>();
+  const [searchResults, setSearchResults] = useState<Client[]>([]);
+  const [contracts, setContracts] = useState<ServiceContract[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
 
-  // mapear impacto → priority
-  if (payload.impactLevel) {
-    payload.priority = impactToPriorityMap[payload.impactLevel];
-    delete payload.impactLevel;
-  }
-
-  // ❌ campos que backend no acepta
-  delete payload.clientType;
-  delete payload.eventLocation;
-
-  if (mode === 'edit') {
-    delete payload.client;
-
-    Object.keys(payload).forEach(key => {
-      if (
-        payload[key] === undefined ||
-        payload[key] === null ||
-        payload[key] === ''
-      ) {
-        delete payload[key];
+  // Búsqueda de clientes mientras escribe
+  useEffect(() => {
+    const searchRfc = async () => {
+      const query = values.clientRfc || '';
+      
+      if (isEdit || query.length < 1) {
+        setSearchResults([]);
+        setShowDropdown(false);
+        return;
       }
-    });
 
-    return payload;
-  }
+      try {
+        setSearching(true);
+        const results = await searchClients(query);
+        setSearchResults(results);
+        setShowDropdown(results.length > 0);
+      } catch {
+        setSearchResults([]);
+        setShowDropdown(false);
+      } finally {
+        setSearching(false);
+      }
+    };
 
+    const timer = setTimeout(searchRfc, 300);
+    return () => clearTimeout(timer);
+  }, [values.clientRfc, isEdit]);
 
+  // Cuando se selecciona un RFC del dropdown
+  const handleRfcSelect = async (client: Client) => {
+    setFieldValue('clientRfc', client.rfc);
+    setShowDropdown(false);
+    setSearchResults([]);
 
-  const client = values.client;
-  if (
-    !client ||
-    !client.rfc?.trim() ||
-    (!client.companyName?.trim() && !client?.businessName?.trim())
-  ) {
-    delete payload.client;
-  }
+    try {
+      const clientContracts = await getServiceContractsByClient(client.rfc);
+      setContracts(clientContracts.filter(c => c.active));
+      
+      // Si solo hay 1 contrato, seleccionarlo automáticamente
+      if (clientContracts.length === 1) {
+        setFieldValue('serviceContractId', clientContracts[0].id);
+      } else {
+        setFieldValue('serviceContractId', '');
+      }
+    } catch {
+      setContracts([]);
+    }
+  };
 
-  return payload;
+  return (
+    <>
+      <div className="col-md-6 mb-3" style={{ position: 'relative' }}>
+        <label className="form-label">RFC del cliente</label>
+        
+        {/* Input con autocompletado */}
+        <Field
+          name="clientRfc"
+          className="form-control"
+          disabled={isEdit}
+          autoComplete="off"
+          placeholder="Escriba el RFC para buscar..."
+          style={{ textTransform: 'uppercase' }}
+        />
+        
+        <ErrorMessage
+          name="clientRfc"
+          component="div"
+          className="text-danger small"
+        />
+
+        {/* Dropdown con resultados */}
+        {!isEdit && showDropdown && searchResults.length > 0 && (
+          <div
+            style={{
+              position: 'absolute',
+              top: '100%',
+              left: '15px',
+              right: '15px',
+              zIndex: 1000,
+              backgroundColor: 'white',
+              border: '1px solid #dee2e6',
+              borderRadius: '0.375rem',
+              marginTop: '4px',
+              maxHeight: '250px',
+              overflowY: 'auto',
+              boxShadow: '0 0.5rem 1rem rgba(0,0,0,0.15)',
+            }}
+          >
+            {searchResults.map((client) => (
+              <div
+                key={client.rfc}
+                onClick={() => handleRfcSelect(client)}
+                style={{
+                  padding: '0.75rem 1rem',
+                  cursor: 'pointer',
+                  borderBottom: '1px solid #f1f3f5',
+                  transition: 'background-color 0.15s ease',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = '#f8f9fa';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = 'white';
+                }}
+              >
+                <div style={{ fontWeight: 600, color: '#2563eb' }}>
+                  {client.rfc}
+                </div>
+                <div style={{ fontSize: '0.875rem', color: '#6c757d' }}>
+                  {client.companyName || client.businessName}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {searching && (
+          <div className="text-muted small mt-1">
+            <Spinner size="sm" /> Buscando...
+          </div>
+        )}
+      </div>
+
+      <div className="col-md-6 mb-3">
+        <label className="form-label">Contrato de servicio</label>
+        <Field
+          as="select"
+          name="serviceContractId"
+          className="form-control"
+          disabled={isEdit || contracts.length === 0}
+        >
+          <option value="">
+            {contracts.length === 0 ? 'Seleccione RFC primero' : 'Seleccionar contrato'}
+          </option>
+          {contracts.map((contract) => (
+            <option key={contract.id} value={contract.id}>
+              {contract.name.replace(/_/g, ' ')} (Prioridad: {contract.priorityLevel})
+            </option>
+          ))}
+        </Field>
+        <ErrorMessage
+          name="serviceContractId"
+          component="div"
+          className="text-danger small"
+        />
+      </div>
+    </>
+  );
 }
-
 
 /* =============================
    Componente
@@ -161,189 +239,55 @@ export default function TicketForm({
   onSubmit,
   submitting = false,
 }: TicketFormProps) {
-  const [clientSuggestions, setClientSuggestions] = useState<TicketClient[]>([]);
-  const [existingClient, setExistingClient] = useState<TicketClient | null>(null);
+  const validationSchema = useMemo(
+    () => buildSchema(mode),
+    [mode],
+  );
 
-  const validationSchema = useMemo(() => buildSchema(mode), [mode]);
-
-  /* =============================
-     Inicialización segura (EDIT)
-  ============================= */
-  useEffect(() => {
-    if (
-      mode === 'edit' &&
-      initialValues.client?.rfc &&
-      initialValues.client.companyName
-    ) {
-      setExistingClient(initialValues.client);
-    } else {
-      setExistingClient(null);
-    }
-  }, [mode, initialValues.client]);
+  const isEdit = mode === 'edit';
 
   return (
-    <Formik
+    <Formik<CreateTicketDTO | UpdateTicketDTO>
       initialValues={initialValues}
       validationSchema={validationSchema}
       enableReinitialize
-      onSubmit={async (
-        values: TicketFormValues,
-        helpers: FormikHelpers<TicketFormValues>
-      ) => {
-        const payload = normalizePayload(mode, values);
-        await onSubmit(payload);
+      onSubmit={async (values, helpers) => {
+        await onSubmit(values);
         helpers.setSubmitting(false);
       }}
     >
-      {({ setFieldValue }) => (
+      {() => (
         <Form noValidate className="ticket-form">
           {/* =============================
               Información general
           ============================== */}
-          <h5 className="form-section">Información general</h5>
+          <h5 className="form-section">INFORMACIÓN GENERAL</h5>
 
           <div className="row">
             <div className="col-md-6 mb-3">
               <label className="form-label">Solicitante</label>
-              <Field name="requestedBy" className="form-control" />
-              <ErrorMessage name="requestedBy" component="div" className="text-danger small" />
+              <Field
+                name="requestedBy"
+                className="form-control"
+              />
             </div>
 
             <div className="col-md-6 mb-3">
               <label className="form-label">Contacto</label>
-              <Field name="contact" className="form-control" />
-              <ErrorMessage name="contact" component="div" className="text-danger small" />
-            </div>
-          </div>
-
-          <div className="row">
-            <div className="col-md-6 mb-3">
-              <label className="form-label">Tipo de cliente</label>
-              <Field as="select" name="clientType" className="form-control">
-                <option value="EXTERNO">Externo</option>
-                <option value="INTERNO">Interno</option>
-              </Field>
-            </div>
-
-            <div className="col-md-6 mb-3">
-              <label className="form-label">Nivel de impacto</label>
-              <Field as="select" name="impactLevel" className="form-control">
-                <option value="">Seleccionar</option>
-                <option value="LOW">Bajo</option>
-                <option value="MEDIUM">Medio</option>
-                <option value="HIGH">Alto</option>
-                <option value="CRITICAL">Crítico</option>
-                <option value="INFO">Informativo</option>
-              </Field>
-              <ErrorMessage name="impactLevel" component="div" className="text-danger small" />
+              <Field
+                name="contactInfo"
+                className="form-control"
+              />
             </div>
           </div>
 
           {/* =============================
-              Cliente
+              Cliente / Servicio
           ============================== */}
-          <h5 className="form-section">Cliente</h5>
-
-          <div className="mb-3">
-            <label className="form-label">RFC</label>
-            <Field
-              name="client.rfc"
-              className="form-control"
-              disabled={mode === 'edit' && !!existingClient}
-              onChange={async (e: React.ChangeEvent<HTMLInputElement>) => {
-                const rfc = e.target.value.toUpperCase();
-                setFieldValue('client.rfc', rfc);
-
-                setExistingClient(null);
-                setClientSuggestions([]);
-
-                if (rfc.length < 3) {
-                  setFieldValue('client', { ...EMPTY_CLIENT, rfc });
-                  return;
-                }
-
-                const results = await searchClients(rfc);
-                setClientSuggestions(results);
-
-                const exactMatch = results.find(c => c.rfc === rfc);
-                if (exactMatch) {
-                  setFieldValue('client', exactMatch);
-                  setExistingClient(exactMatch);
-                  setClientSuggestions([]);
-                } else {
-                  setFieldValue('client', { ...EMPTY_CLIENT, rfc });
-                }
-              }}
-            />
-            <ErrorMessage 
-              name="client.rfc" 
-              component="div" 
-              className="text-danger small" 
-            />
-
-            {existingClient && (
-              <div className="text-success small mt-1">
-                Cliente existente detectado, datos cargados automáticamente.
-              </div>
-            )}
-          </div>
-
-          {clientSuggestions.length > 0 && (
-            <div className="list-group mb-3">
-              {clientSuggestions.map(client => (
-                <button
-                  key={client.rfc}
-                  type="button"
-                  className="list-group-item list-group-item-action"
-                  onClick={() => {
-                    setFieldValue('client', client);
-                    setExistingClient(client);
-                    setClientSuggestions([]);
-                  }}
-                >
-                  <strong>{client.rfc}</strong> – {client.companyName}
-                </button>
-              ))}
-            </div>
-          )}
+          <h5 className="form-section">Cliente y servicio</h5>
 
           <div className="row">
-            <div className="col-md-6 mb-3">
-              <label className="form-label">Razón social</label>
-              <Field
-                name="client.companyName"
-                className="form-control"
-                disabled={!!existingClient}
-              />
-              <ErrorMessage
-              name="client.companyName"
-              component="div"
-              className="text-danger small"
-            />
-            </div>
-
-            <div className="col-md-6 mb-3">
-              <label className="form-label">Nombre comercial</label>
-              <Field
-                name="client.businessName"
-                className="form-control"
-                disabled={!!existingClient}
-              />
-              <ErrorMessage
-              name="client.businessName"
-              component="div"
-              className="text-danger small"
-              />
-            </div>
-          </div>
-
-          <div className="mb-3">
-            <label className="form-label">Ubicación</label>
-            <Field
-              name="client.location"
-              className="form-control"
-              disabled={!!existingClient}
-            />
+            <RfcSearchField isEdit={isEdit} />
           </div>
 
           {/* =============================
@@ -352,76 +296,112 @@ export default function TicketForm({
           <h5 className="form-section">Incidente</h5>
 
           <div className="mb-3">
-            <label className="form-label">Servicio afectado</label>
-            <Field as="select" name="serviceAffected" className="form-control">
-              <option value="">Seleccionar servicio</option>
-              {SERVICE_AFFECTED_OPTIONS.map(group => (
-                <optgroup key={group.group} label={group.group}>
-                  {group.options.map(service => (
-                    <option key={service} value={service}>
-                      {service}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
+            <label className="form-label">Nivel de impacto</label>
+            <Field
+              as="select"
+              name="impactLevel"
+              className="form-control"
+              disabled={isEdit}
+            >
+              <option value="">Seleccionar</option>
+              <option value="LOW">Bajo</option>
+              <option value="MEDIUM">Medio</option>
+              <option value="HIGH">Alto</option>
+              <option value="CRITICAL">Crítico</option>
+              <option value="INFO">Informativo</option>
             </Field>
             <ErrorMessage
-              name="serviceAffected"
-              component="div"
-              className="text-danger small"
-            />
-          </div>
-          <div className="mb-3">
-            <label className="form-label">Ubicacion del evento</label>
-            <Field name="eventLocation" as="textarea" rows={2} className="form-control" />
-            <ErrorMessage
-              name="eventLocation"
+              name="impactLevel"
               component="div"
               className="text-danger small"
             />
           </div>
 
           <div className="mb-3">
+            <label className="form-label">Ubicación del evento</label>
+            <Field
+              name="eventLocation"
+              as="textarea"
+              rows={2}
+              className="form-control"
+            />
+          </div>
+
+          <div className="mb-3">
             <label className="form-label">Descripción del problema</label>
-            <Field name="problemDesc" as="textarea" rows={4} className="form-control" />
+            <Field
+              name="problemDescription"
+              as="textarea"
+              rows={4}
+              className="form-control"
+              readOnly={isEdit}
+              disabled={isEdit}
+            />
             <ErrorMessage
-              name="problemDesc"
+              name="problemDescription"
               component="div"
               className="text-danger small"
             />
           </div>
 
           {/* =============================
-              Diagnóstico / Cierre
+              Diagnóstico
           ============================== */}
-          {mode === 'edit' && (
+          {isEdit && (
             <>
               <h5 className="form-section">Diagnóstico</h5>
 
               <div className="mb-3">
                 <label className="form-label">Hallazgos iniciales</label>
-                <Field name="initialFindings" as="textarea" rows={3} className="form-control" />
+                <Field
+                  name="initialFindings"
+                  as="textarea"
+                  rows={3}
+                  className="form-control"
+                />
               </div>
 
               <div className="mb-3">
                 <label className="form-label">Causa raíz probable</label>
-                <Field name="probableRootCause" as="textarea" rows={3} className="form-control" />
+                <Field
+                  name="probableRootCause"
+                  as="textarea"
+                  rows={3}
+                  className="form-control"
+                />
               </div>
 
+              {/* =============================
+                  Cierre
+              ============================== */}
               <h5 className="form-section">Cierre</h5>
 
               <div className="mb-3">
-                <label className="form-label">Acciones tomadas</label>
-                <Field name="actionsTaken" as="textarea" rows={3} className="form-control" />
+                <label className="form-label">Acciones realizadas</label>
+                <Field
+                  name="actionsTaken"
+                  as="textarea"
+                  rows={3}
+                  className="form-control"
+                />
               </div>
 
               <div className="mb-3">
                 <label className="form-label">Notas adicionales</label>
-                <Field name="additionalNotes" as="textarea" rows={3} className="form-control" />
+                <Field
+                  name="additionalNotes"
+                  as="textarea"
+                  rows={3}
+                  className="form-control"
+                />
               </div>
 
               <div className="form-check mb-4">
-                <Field type="checkbox" name="correctiveAction" className="form-check-input" />
+                <Field
+                  type="checkbox"
+                  name="correctiveAction"
+                  className="form-check-input"
+                />
                 <label className="form-check-label">
                   Acción correctiva aplicada
                 </label>

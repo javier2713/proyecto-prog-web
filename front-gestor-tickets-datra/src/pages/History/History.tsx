@@ -1,266 +1,381 @@
-import { useEffect, useState } from 'react';
-import { Card, Badge, Spinner, Alert, Form, Button } from 'react-bootstrap';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Card,
+  Spinner,
+  Alert,
+  Form,
+  Row,
+  Col,
+  Button,
+} from 'react-bootstrap';
 
-import { getTickets, getTicketHistory } from '@/api/tickets.api';
+import { getGlobalTicketHistory } from '@/api/ticket-history.api';
 import { useAuth } from '@/auth/useAuth';
 
-import type { Ticket, TicketHistory as TicketHistoryType } from '@/types/ticket.types';
+import type { TicketHistory } from '@/types/ticket-history-types/ticket-history-ui.types';
+import type { TicketEventType, TicketStatus } from '@/types/enums';
+
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 import './History.css';
 
 /* =============================
-   LABELS Y COLORES
+   LABELS
 ============================= */
-const STATUS_LABELS: Record<string, string> = {
+
+const STATUS_LABELS: Record<TicketStatus, string> = {
   OPEN: 'Abierto',
   RESOLVED: 'Resuelto',
   CLOSED: 'Cerrado',
+  CANCELLED: 'Cancelado',
 };
 
-const STATUS_VARIANTS: Record<string, string> = {
-  OPEN: 'danger',
-  RESOLVED: 'warning',
-  CLOSED: 'success',
-};
-
-const ACTION_LABELS: Record<string, string> = {
-  CREATE: 'Creado',
-  UPDATE: 'Actualizado',
-  STATUS_CHANGE: 'Cambio de estado',
-  APPROVE_DELETE: 'Eliminación aprobada',
-  REJECT_DELETE: 'Eliminación rechazada',
-  REQUEST_DELETE: 'Solicitud de eliminación',
+const EVENT_LABELS: Record<TicketEventType, string> = {
+  CREATED: 'Ticket creado',
+  STATUS_CHANGED: 'Cambio de estado',
+  CLOSED: 'Ticket cerrado',
+  CANCELLED: 'Ticket cancelado',
+  UPDATED: 'Información actualizada',
+  COMMENT_ADDED: 'Comentario agregado',
+  IMPORTED_FROM_LIBRENMS: 'Importado desde LibreNMS',
 };
 
 export default function History() {
   const { user } = useAuth();
 
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
-  const [history, setHistory] = useState<TicketHistoryType[]>([]);
+  const [history, setHistory] = useState<TicketHistory[]>([]);
+  const [selectedTicketIds, setSelectedTicketIds] = useState<number[]>([]);
+
   const [loading, setLoading] = useState(false);
-  const [historyLoading, setHistoryLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Filtros
-  const [searchCode, setSearchCode] = useState('');
-  const [searchRfc, setSearchRfc] = useState('');
+  /* =============================
+     FILTROS GLOBALES
+  ============================== */
+  const [code, setCode] = useState('');
+  const [rfc, setRfc] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
 
+  /* =============================
+     LOAD GLOBAL HISTORY
+  ============================== */
   useEffect(() => {
     if (!user) return;
-    loadTickets();
-  }, [user]);
 
-  const loadTickets = async () => {
+    const timeout = setTimeout(loadGlobalHistory, 400);
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, rfc, from, to, user]);
+
+  const loadGlobalHistory = async () => {
     try {
       setLoading(true);
       setError(null);
 
-      const data = await getTickets({
-        search: searchCode || searchRfc || undefined,
+      const data = await getGlobalTicketHistory({
+        code: code || undefined,
+        rfc: rfc || undefined,
+        from: from || undefined,
+        to: to || undefined,
       });
 
-      setTickets(data);
-    } catch (err) {
-      setError('Error al cargar tickets');
-      console.error(err);
+      setHistory(data);
+      setSelectedTicketIds([]);
+    } catch {
+      setError('Error al cargar historial global');
     } finally {
       setLoading(false);
     }
   };
 
-  const loadHistory = async (ticket: Ticket) => {
-    try {
-      setHistoryLoading(true);
-      setSelectedTicket(ticket);
+  /* =============================
+     DERIVED DATA
+  ============================== */
 
-      const data = await getTicketHistory(ticket.id);
-      setHistory(data);
-    } catch (err) {
-      setError('Error al cargar historial');
-      console.error(err);
-    } finally {
-      setHistoryLoading(false);
-    }
+  const tickets = useMemo(() => {
+    const map = new Map<number, TicketHistory>();
+    history.forEach(h => {
+      if (!map.has(h.ticketId)) {
+        map.set(h.ticketId, h);
+      }
+    });
+    return Array.from(map.values());
+  }, [history]);
+
+  const allTicketIds = useMemo(
+    () => tickets.map(t => t.ticketId),
+    [tickets],
+  );
+
+  const allSelected =
+    allTicketIds.length > 0 &&
+    allTicketIds.every(id => selectedTicketIds.includes(id));
+
+  const selectedHistory = useMemo(
+    () =>
+      history
+        .filter(h => selectedTicketIds.includes(h.ticketId))
+        .sort(
+          (a, b) =>
+            new Date(a.createdAt).getTime() -
+            new Date(b.createdAt).getTime(),
+        ),
+    [history, selectedTicketIds],
+  );
+
+  /* =============================
+     HELPERS
+  ============================== */
+
+  const toggleTicket = (ticketId: number) => {
+    setSelectedTicketIds(prev =>
+      prev.includes(ticketId)
+        ? prev.filter(id => id !== ticketId)
+        : [...prev, ticketId],
+    );
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleString('es-ES', {
+  const toggleAllTickets = () => {
+    setSelectedTicketIds(_prev =>
+      allSelected ? [] : allTicketIds,
+    );
+  };
+
+  const formatDate = (date: string) =>
+    new Date(date).toLocaleString('es-ES', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
     });
+
+  const renderMetadata = (metadata: any) =>
+    metadata ? (
+      <ul className="metadata-list">
+        {Object.entries(metadata)
+          .filter(([k]) => k !== 'version')
+          .map(([k, v]) => (
+            <li key={k}>
+              <strong>{k}:</strong> {String(v)}
+            </li>
+          ))}
+      </ul>
+    ) : null;
+
+  /* =============================
+     EXPORTS (GLOBAL)
+  ============================== */
+
+  const exportCSV = () => {
+    const headers = [
+      'Fecha',
+      'Ticket',
+      'RFC',
+      'Evento',
+      'Estado Anterior',
+      'Estado Nuevo',
+      'Usuario',
+    ];
+
+    const rows = history.map(h => [
+      formatDate(h.createdAt),
+      h.ticketCode ?? h.ticketId,
+      h.clientRfc ?? '',
+      EVENT_LABELS[h.eventType] || h.eventType,
+      h.fromStatus ? STATUS_LABELS[h.fromStatus] : '',
+      h.toStatus ? STATUS_LABELS[h.toStatus] : '',
+      h.performedBy?.name ?? '',
+    ]);
+
+    const csv =
+      [headers, ...rows]
+        .map(r => r.map(v => `"${v}"`).join(','))
+        .join('\n');
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    Object.assign(document.createElement('a'), {
+      href: url,
+      download: 'ticket-history.csv',
+    }).click();
   };
 
-  const getActionDescription = (item: TicketHistoryType) => {
-    const action = ACTION_LABELS[item.action] || item.action;
+  const exportPDF = () => {
+    const doc = new jsPDF();
+    doc.text('Historial & Auditoría de Tickets', 14, 16);
 
-    if (item.fromValue && item.toValue) {
-      return `${action}: ${item.fromValue} → ${item.toValue}`;
-    }
+    autoTable(doc, {
+      startY: 22,
+      head: [['Fecha', 'Ticket', 'RFC', 'Evento', 'Estado', 'Usuario']],
+      body: history.map(h => [
+        formatDate(h.createdAt),
+        h.ticketCode ?? h.ticketId,
+        h.clientRfc ?? '-',
+        EVENT_LABELS[h.eventType] || h.eventType,
+        h.fromStatus && h.toStatus
+          ? `${STATUS_LABELS[h.fromStatus]} → ${STATUS_LABELS[h.toStatus]}`
+          : '-',
+        h.performedBy?.name ?? '-',
+      ]),
+    });
 
-    if (item.toValue) {
-      return `${action}: ${item.toValue}`;
-    }
-
-    return action;
+    doc.save('ticket-history.pdf');
   };
 
   if (!user) return null;
 
+  /* =============================
+     RENDER
+  ============================== */
+
   return (
     <div className="history-page">
-      <h2 className="mb-4">Historial de Tickets</h2>
+      <h2 className="mb-4">Historial & Auditoría</h2>
 
-      <div className="row g-4">
-        {/* ======================
-            LISTA DE TICKETS
-        ====================== */}
-        <div className="col-md-4">
+      {/* FILTROS */}
+      <Card className="mb-4 shadow-sm">
+        <Card.Body>
+          <Row className="g-3 history-filters">
+            <Col md={3} className="history-filter-offset">
+              <Form.Control
+                placeholder="Código ticket"
+                value={code}
+                onChange={e => setCode(e.target.value)}
+              />
+            </Col>
+            <Col md={3} className="history-filter-offset">
+              <Form.Control
+                placeholder="RFC cliente"
+                value={rfc}
+                onChange={e => setRfc(e.target.value)}
+              />
+            </Col>
+            <Col md={3}>
+              <Form.Label className="mb-1">Desde</Form.Label>
+              <Form.Control
+                type="datetime-local"
+                value={from}
+                onChange={e => setFrom(e.target.value)}
+              />
+            </Col>
+            <Col md={3}>
+              <Form.Label className="mb-1">Hasta</Form.Label>
+              <Form.Control
+                type="datetime-local"
+                value={to}
+                onChange={e => setTo(e.target.value)}
+              />
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
+
+      {/* EXPORT */}
+      <div className="d-flex justify-content-end gap-2 mb-3">
+        <Button size="sm" variant="primary" onClick={exportCSV} disabled={!history.length}>
+          CSV
+        </Button>
+        <Button size="sm" variant="primary" onClick={exportPDF} disabled={!history.length}>
+          PDF
+        </Button>
+      </div>
+
+      <Row className="g-4">
+        {/* LISTA GLOBAL */}
+        <Col md={4}>
           <Card className="shadow-sm">
-            <Card.Header>
-              <h5 className="mb-0">Seleccionar Ticket</h5>
-            </Card.Header>
-            <Card.Body className="p-3">
-              {/* Filtros */}
-              <div className="mb-3">
-                <Form.Control
-                  placeholder="Buscar por código..."
-                  value={searchCode}
-                  onChange={(e) => setSearchCode(e.target.value)}
-                  className="mb-2"
-                />
-                <Form.Control
-                  placeholder="Buscar por RFC..."
-                  value={searchRfc}
-                  onChange={(e) => setSearchRfc(e.target.value)}
-                  className="mb-2"
-                />
-                <Button
-                  variant="outline-primary"
-                  size="sm"
-                  onClick={loadTickets}
-                  disabled={loading}
-                  className="w-100"
-                >
-                  {loading ? <Spinner size="sm" /> : 'Buscar'}
-                </Button>
-              </div>
+            <Card.Body className="ticket-list">
+              {loading && <Spinner />}
 
-              {/* Lista de tickets */}
-              <div className="ticket-list">
-                {loading && (
-                  <div className="text-center py-3">
-                    <Spinner size="sm" />
-                  </div>
-                )}
+              {!loading && tickets.length > 0 && (
+                <div className="ticket-item d-flex gap-2 align-items-start mb-2">
+                  <Form.Check
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={toggleAllTickets}
+                    label={<strong>Todo</strong>}
+                  />
+                </div>
+              )}
 
-                {!loading && tickets.length === 0 && (
-                  <p className="text-muted text-center py-3">
-                    No se encontraron tickets
-                  </p>
-                )}
-
-                {!loading && tickets.map((ticket) => (
+              {!loading &&
+                tickets.map(t => (
                   <div
-                    key={ticket.id}
-                    className={`ticket-item ${
-                      selectedTicket?.id === ticket.id ? 'active' : ''
-                    }`}
-                    onClick={() => loadHistory(ticket)}
+                    key={t.ticketId}
+                    className="ticket-item d-flex gap-2 align-items-start"
                   >
-                    <div className="d-flex justify-content-between align-items-start">
-                      <div>
-                        <strong>{ticket.code}</strong>
-                        <div className="text-muted small">
-                          {ticket.client?.rfc || '-'}
-                        </div>
+                    <Form.Check
+                      type="checkbox"
+                      checked={selectedTicketIds.includes(t.ticketId)}
+                      onChange={() => toggleTicket(t.ticketId)}
+                    />
+                    <div>
+                      <strong>{t.ticketCode ?? t.ticketId}</strong>
+                      <div className="text-muted small">
+                        {t.clientRfc ?? '-'}
                       </div>
-                      <Badge bg={STATUS_VARIANTS[ticket.status] || 'secondary'}>
-                        {STATUS_LABELS[ticket.status] || ticket.status}
-                      </Badge>
                     </div>
                   </div>
                 ))}
-              </div>
             </Card.Body>
           </Card>
-        </div>
+        </Col>
 
-        {/* ======================
-            HISTORIAL
-        ====================== */}
-        <div className="col-md-8">
+        {/* DETALLE */}
+        <Col md={8}>
           <Card className="shadow-sm">
-            <Card.Header>
-              <h5 className="mb-0">
-                {selectedTicket
-                  ? `Historial - ${selectedTicket.code}`
-                  : 'Historial'
-                }
-              </h5>
-            </Card.Header>
             <Card.Body>
-              {!selectedTicket && (
-                <div className="text-center py-5 text-muted">
-                  <p>Selecciona un ticket para ver su historial</p>
-                </div>
+              {!selectedTicketIds.length && (
+                <p className="text-muted text-center">
+                  Selecciona uno o más tickets
+                </p>
               )}
 
-              {selectedTicket && historyLoading && (
-                <div className="text-center py-3">
-                  <Spinner />
-                  <p className="mt-2">Cargando historial...</p>
-                </div>
-              )}
+              {selectedHistory.map(item => (
+                <div key={item.id} className="history-item mb-4">
+                  <div className="d-flex justify-content-between">
+                    <strong>
+                      {EVENT_LABELS[item.eventType]} —{' '}
+                      {item.ticketCode ?? item.ticketId}
+                    </strong>
+                    <small>{formatDate(item.createdAt)}</small>
+                  </div>
 
-              {selectedTicket && !historyLoading && history.length === 0 && (
-                <div className="text-center py-5 text-muted">
-                  <p>No hay historial disponible para este ticket</p>
-                </div>
-              )}
-
-              {selectedTicket && !historyLoading && history.length > 0 && (
-                <div className="history-timeline">
-                  {history.map((item) => (
-                    <div key={item.id} className="history-item">
-                      <div className="history-dot"></div>
-                      <div className="history-content">
-                        <div className="d-flex justify-content-between align-items-start mb-1">
-                          <strong>{getActionDescription(item)}</strong>
-                          <small className="text-muted">
-                            {formatDate(item.createdAt)}
-                          </small>
-                        </div>
-
-                        {item.performedBy && (
-                          <div className="text-muted small">
-                            Por: {item.performedBy.name}
-                          </div>
-                        )}
-
-                        {item.clientRfc && (
-                          <div className="text-muted small">
-                            Cliente: {item.clientRfc}
-                          </div>
-                        )}
-                      </div>
+                  {item.fromStatus && item.toStatus && (
+                    <div className="status-diff">
+                      <span className="from">
+                        {STATUS_LABELS[item.fromStatus]}
+                      </span>
+                      <span className="arrow">→</span>
+                      <span className="to">
+                        {STATUS_LABELS[item.toStatus]}
+                      </span>
                     </div>
-                  ))}
-                </div>
-              )}
+                  )}
 
-              {error && (
-                <Alert variant="danger" className="mt-3">
-                  {error}
-                </Alert>
-              )}
+                  {item.performedBy && (
+                    <div className="text-muted small">
+                      Por: {item.performedBy.name}
+                    </div>
+                  )}
+
+                  {renderMetadata(item.metadata)}
+                </div>
+              ))}
             </Card.Body>
           </Card>
-        </div>
-      </div>
+        </Col>
+      </Row>
+
+      {error && (
+        <Alert variant="danger" className="mt-3">
+          {error}
+        </Alert>
+      )}
     </div>
   );
 }
+

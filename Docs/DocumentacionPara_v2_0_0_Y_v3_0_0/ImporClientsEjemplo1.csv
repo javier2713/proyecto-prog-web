@@ -1,0 +1,4 @@
+clientRfc,clientNumber,companyName,businessName,location,clientActive,serviceName,priorityLevel,slaHours,serviceActive
+ABC010203AA1,CL-000101,Empresa Uno SA,Empresa Uno,Tijuana,false,INTERNET_DEDICADO_1_GB,1,4,true
+ABC010203AA1,CL-000101,Empresa Uno SA,Empresa Uno,Tijuana,false,ENLACE_PUNTO_A_PUNTO,2,8,false
+BCD020304BB2,CL-000102,Servicios Norte SA,Servicios Norte,Monterrey,false,INTERNET_COMPARTIDO_500_MB,3,24,false

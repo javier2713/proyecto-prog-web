@@ -12,10 +12,18 @@ export interface ClientServiceValidationResult {
   errors: ClientServiceValidationError[];
 }
 
+/**
+ * ⚠️ CONTRATO IMPORTANTE
+ * Este validator ASUME que todas las filas recibidas:
+ * - ya pasaron parsing
+ * - tienen data !== null
+ */
+type ParsedValidRow = ParsedClientServiceRow & {
+  data: ClientServiceRow;
+};
+
 export class ClientServiceValidator {
-  static validate(
-    rows: ParsedClientServiceRow[],
-  ): ClientServiceValidationResult {
+  static validate(rows: ParsedValidRow[]): ClientServiceValidationResult {
     const errors: ClientServiceValidationError[] = [];
     const validRows: ClientServiceRow[] = [];
 

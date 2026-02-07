@@ -5,48 +5,38 @@ import { useNavigate } from 'react-router-dom';
 import { createTicket } from '@/api/tickets.api';
 import TicketForm from '@/components/Tickets/TicketForm';
 
-import type { TicketFormValues } from '@/types/ticket.types';
+import type { CreateTicketDTO } from '@/types/ticket-types/ticket.dto';
+import { ImpactLevel } from '@/types/enums';
 
 export default function TicketCreate() {
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
 
   /* =============================
-     Valores iniciales
+     INITIAL VALUES (CREATE)
+     → Debe contener TODO lo visible
   ============================== */
-  const initialValues: TicketFormValues = {
+  const initialValues: CreateTicketDTO = {
+    // CLIENTE / SERVICIO
+    clientRfc: '',
+    serviceContractId: undefined as unknown as number,
+
+    // INFORMACIÓN GENERAL
     requestedBy: '',
-    contact: '',
-    clientType: 'EXTERNO',
-    impactLevel: undefined,
+    contactInfo: '',
 
-    client: {
-      rfc: '',
-      companyName: '',
-      businessName: '',
-      location: '',
-    },
-
-    serviceAffected: '',
-    problemDesc: '',
+    // INCIDENTE
+    impactLevel: ImpactLevel.LOW,
+    problemDescription: '',
     eventLocation: '',
-
-    initialFindings: '',
-    probableRootCause: '',
-
-    actionsTaken: '',
-    additionalNotes: '',
-    correctiveAction: false,
-    status: undefined,
-  }; 
+    estimatedStart: new Date().toISOString(),
+  };
 
   return (
     <Card className="p-4 shadow-sm">
-      {/* =============================
-          Header vista
-      ============================== */}
+      {/* Header */}
       <div className="d-flex justify-content-between align-items-center mb-3">
-        <h4>Crear Ticket</h4>
+        <h4 className="mb-0">Crear Ticket</h4>
 
         <Button
           variant="outline-secondary"
@@ -57,9 +47,6 @@ export default function TicketCreate() {
         </Button>
       </div>
 
-      {/* =============================
-          Formulario
-      ============================== */}
       <TicketForm
         mode="create"
         initialValues={initialValues}
@@ -67,7 +54,35 @@ export default function TicketCreate() {
         onSubmit={async (values) => {
           try {
             setSubmitting(true);
-            await createTicket(values);
+
+            /* =============================
+               PAYLOAD FINAL (DTO LIMPIO)
+               → 1:1 con CreateTicketDto
+            ============================== */
+            const payload: CreateTicketDTO = {
+              // CLIENTE / SERVICIO (obligatorios)
+              clientRfc: values.clientRfc!.trim(),
+              serviceContractId: values.serviceContractId!,
+
+              // INFORMACIÓN GENERAL
+              requestedBy:
+                values.requestedBy?.trim() || undefined,
+              contactInfo:
+                values.contactInfo?.trim() || undefined,
+
+              // INCIDENTE
+              impactLevel: values.impactLevel!,
+              problemDescription:
+                values.problemDescription!.trim(),
+
+              eventLocation:
+                values.eventLocation?.trim() || undefined,
+
+              estimatedStart:
+                values.estimatedStart || undefined,
+            };
+
+            await createTicket(payload);
             navigate('/tickets');
           } finally {
             setSubmitting(false);

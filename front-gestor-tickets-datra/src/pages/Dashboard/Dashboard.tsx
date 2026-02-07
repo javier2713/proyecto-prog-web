@@ -5,14 +5,12 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { getTickets } from '@/api/tickets.api';
 
-import type {
-  Ticket,
-  TicketStatus,
-  ImpactLevel,
-} from '@/types/ticket.types';
+import type { Ticket } from '@/types/ticket-types/ticket.types';
+import { TicketStatus, ImpactLevel } from '@/types/enums';
 
 import './Dashboard.css';
 import vacio from '@/assets/vacio.png';
+import dashboardImg from '@/assets/dashboard.png';
 
 /* =============================
    LABELS Y COLORES
@@ -20,8 +18,6 @@ import vacio from '@/assets/vacio.png';
 
 const STATUS_VARIANTS: Record<TicketStatus, string> = {
   OPEN: 'secondary',
-  IN_PROGRESS: 'warning',
-  ON_HOLD: 'info',
   RESOLVED: 'success',
   CLOSED: 'dark',
   CANCELLED: 'danger',
@@ -38,15 +34,15 @@ const IMPACT_VARIANTS: Record<ImpactLevel, string> = {
 type SortMode = 'recent' | 'oldest' | 'impact';
 
 const IMPACT_PRIORITY: ImpactLevel[] = [
-  'CRITICAL',
-  'HIGH',
-  'MEDIUM',
-  'LOW',
-  'INFO',
+  ImpactLevel.CRITICAL,
+  ImpactLevel.HIGH,
+  ImpactLevel.MEDIUM,
+  ImpactLevel.LOW,
+  ImpactLevel.INFO,
 ];
 
 export default function Dashboard() {
-  const { user } = useAuth();
+  const { user, status } = useAuth();
   const navigate = useNavigate();
 
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -56,7 +52,7 @@ export default function Dashboard() {
      FILTROS
   ============================== */
   const [rfc, setRfc] = useState('');
-  const [status, setStatus] = useState<TicketStatus | ''>('');
+  const [statusFilter, setStatusFilter] = useState<TicketStatus | ''>('');
   const [impactLevel, setImpactLevel] = useState<ImpactLevel | ''>('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -74,15 +70,20 @@ export default function Dashboard() {
   const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
-    if (!user) return;
+    if (status !== 'authenticated' || !user) return;
 
     const loadTickets = async () => {
       try {
         setLoading(true);
 
         const data = await getTickets({
-          search: rfc || undefined,
-          status: status || undefined,
+          // 🔴 CLAVE: Dashboard SIEMPRE GLOBAL
+          scope: 'all',
+
+          // 🔴 RFC real (NO search)
+          rfc: rfc || undefined,
+
+          status: statusFilter || undefined,
           impact: impactLevel || undefined,
           from: from || undefined,
           to: to || undefined,
@@ -123,12 +124,24 @@ export default function Dashboard() {
     };
 
     loadTickets();
-  }, [user, rfc, status, impactLevel, from, to, sortMode]);
+  }, [
+    status,
+    user,
+    rfc,
+    statusFilter,
+    impactLevel,
+    from,
+    to,
+    sortMode,
+  ]);
 
-  if (!user) return null;
+  if (status !== 'authenticated' || !user) {
+    return <div className="dashboard" />;
+  }
 
   const canViewHistory =
-    user.role === 'ADMIN' || user.role === 'INGENIERO' || user.role === 'TECNICO';
+    user.role === 'ADMIN' ||
+    user.role === 'INGENIERO';
 
   const toggleSelectionMode = () => {
     setIsSelectionMode(!isSelectionMode);
@@ -192,7 +205,14 @@ export default function Dashboard() {
 
   return (
     <div className="dashboard">
-      <h2 className="mb-4">Dashboard</h2>
+      <div className="d-flex align-items-center gap-2 mb-4">
+        <h2 className="mb-0">Dashboard</h2>
+        <img 
+          src={dashboardImg} 
+          alt="Dashboard" 
+          style={{ height: '50px', width: 'auto' }}
+        />
+      </div>
 
       <Row className="g-3">
         {/* ======================
@@ -220,6 +240,7 @@ export default function Dashboard() {
               🔍 Filtros {showFilters ? '▲' : '▼'}
             </button>
 
+<<<<<<< HEAD
             {/* Filtros desplegables */}
             {showFilters && (
               <div className="filters-section">
@@ -232,6 +253,24 @@ export default function Dashboard() {
                     placeholder="Buscar por RFC"
                   />
                 </Form.Group>
+=======
+            {/* Estado */}
+            <Form.Group className="mb-2">
+              <Form.Label>Estado</Form.Label>
+              <Form.Select
+                value={statusFilter}
+                onChange={e =>
+                  setStatusFilter(e.target.value as TicketStatus | '')
+                }
+              >
+                <option value="">Todos</option>
+                <option value="OPEN">Abierto</option>
+                <option value="RESOLVED">Resuelto</option>
+                <option value="CLOSED">Cerrado</option>
+                <option value="CANCELLED">Cancelado</option>
+              </Form.Select>
+            </Form.Group>
+>>>>>>> 20355eff0a5f103988129d4538bddbdba393f1f8
 
                 {/* Estado */}
                 <Form.Group className="mb-2">
@@ -308,7 +347,7 @@ export default function Dashboard() {
 
             {canViewHistory && (
               <button
-                className="btn btn-outline-secondary w-100"
+                className="btn btn-primary w-100"
                 onClick={() => navigate('/historial')}
               >
                 Ver historial
@@ -317,7 +356,7 @@ export default function Dashboard() {
 
             {canViewHistory && (
               <button
-                className="btn btn-outline-primary w-100 mt-2"
+                className="btn btn-primary w-100 mt-2"
                 onClick={() => navigate('/dashboard/analytics')}
               >
                 📊 Ver análisis
@@ -388,17 +427,17 @@ export default function Dashboard() {
           <Card className="p-3 shadow-sm h-100">
             <h5>Actividad reciente</h5>
 
-            {loading && (
-              <p className="text-muted">Cargando actividad…</p>
-            )}
+            {loading && <p className="text-muted">Cargando actividad…</p>}
 
             {!loading && tickets.length === 0 && (
-              <><p className="text-muted">
-                No hay actividad reciente
-              </p><img
+              <>
+                <p className="text-muted">No hay actividad reciente</p>
+                <img
                   src={vacio}
                   alt="Datra"
-                  className="ticket-vacio" /></>
+                  className="ticket-vacio"
+                />
+              </>
             )}
 
             {!loading && tickets.length > 0 && (
@@ -422,7 +461,7 @@ export default function Dashboard() {
                       <strong>{ticket.code}</strong>
                       <div className="text-muted small">
                         {ticket.client?.rfc || '-'} ·{' '}
-                        {ticket.createdBy.name}
+                        {ticket.createdBy?.name ?? 'Sistema'}
                       </div>
                     </div>
 

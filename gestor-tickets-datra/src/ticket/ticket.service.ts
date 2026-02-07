@@ -62,6 +62,9 @@ export class TicketService {
         clientRfc: data.clientRfc,
         serviceContractId: data.serviceContractId,
 
+        requestedBy: data.requestedBy ?? null,
+        contactInfo: data.contactInfo ?? null,
+
         impactLevel: data.impactLevel as ImpactLevel,
         problemDescription: data.problemDescription,
         eventLocation: data.eventLocation,
@@ -102,7 +105,7 @@ export class TicketService {
   }
 
   // ======================================================
-  // FIND ALL (LISTADO CONTROLADO)
+  // FIND ALL (FILTROS SENSIBLES Y SEGUROS)
   // ======================================================
   async findAll(filters: {
     userId: number;
@@ -129,12 +132,20 @@ export class TicketService {
       where.impactLevel = filters.impact as ImpactLevel;
     }
 
-    if (filters.code) {
-      where.code = { contains: filters.code };
+    // 🔎 Código de ticket — parcial + case-insensitive
+    if (filters.code && filters.code.trim()) {
+      where.code = {
+        contains: filters.code.trim(),
+        mode: 'insensitive',
+      };
     }
 
-    if (filters.rfc) {
-      where.clientRfc = filters.rfc;
+    // 🔎 RFC de cliente — parcial + case-insensitive
+    if (filters.rfc && filters.rfc.trim()) {
+      where.clientRfc = {
+        contains: filters.rfc.trim(),
+        mode: 'insensitive',
+      };
     }
 
     if (filters.from || filters.to) {
@@ -143,10 +154,21 @@ export class TicketService {
       if (filters.to) where.createdAt.lte = new Date(filters.to);
     }
 
-    if (filters.search) {
+    // 🔎 Búsqueda global — tolerante
+    if (filters.search && filters.search.trim()) {
       where.OR = [
-        { code: { contains: filters.search } },
-        { problemDescription: { contains: filters.search } },
+        {
+          code: {
+            contains: filters.search.trim(),
+            mode: 'insensitive',
+          },
+        },
+        {
+          problemDescription: {
+            contains: filters.search.trim(),
+            mode: 'insensitive',
+          },
+        },
       ];
     }
 
@@ -176,6 +198,8 @@ export class TicketService {
     }
 
     const metadata = new TicketUpdatedMetadataDto({
+      requestedBy: data.requestedBy,
+      contactInfo: data.contactInfo,
       eventLocation: data.eventLocation,
       estimatedStart: data.estimatedStart,
       initialFindings: data.initialFindings,
@@ -189,10 +213,17 @@ export class TicketService {
       this.prisma.ticket.update({
         where: { id },
         data: {
+          requestedBy: data.requestedBy,
+          contactInfo: data.contactInfo,
           eventLocation: data.eventLocation,
           estimatedStart: data.estimatedStart
             ? new Date(data.estimatedStart)
             : undefined,
+          initialFindings: data.initialFindings,
+          probableRootCause: data.probableRootCause,
+          actionsTaken: data.actionsTaken,
+          additionalNotes: data.additionalNotes,
+          correctiveAction: data.correctiveAction,
         },
       }),
       this.prisma.ticketHistory.create({
@@ -210,7 +241,6 @@ export class TicketService {
 
   // ======================================================
   // RESOLVE
-  // OPEN → RESOLVED
   // ======================================================
   async resolve(id: number, userId: number) {
     const ticket = await this.findOne(id);
@@ -243,14 +273,17 @@ export class TicketService {
 
   // ======================================================
   // CLOSE
-  // RESOLVED → CLOSED
   // ======================================================
-  async close(id: number, userId: number, serviceStatus?: string) {
+  async close(id: number, userId: number) {
     const ticket = await this.findOne(id);
 
     if (ticket.status !== TicketStatus.RESOLVED) {
       throw new ForbiddenException('Solo tickets RESOLVED pueden cerrarse');
     }
+
+    const serviceStatus = ticket.serviceContract?.active
+      ? 'Servicio activo al cierre del ticket'
+      : 'Servicio inactivo al cierre del ticket';
 
     const metadata = new TicketClosedMetadataDto({
       serviceStatus,
@@ -283,7 +316,6 @@ export class TicketService {
 
   // ======================================================
   // CANCEL
-  // OPEN / RESOLVED → CANCELLED
   // ======================================================
   async cancel(id: number, userId: number, reason: string) {
     if (!reason || reason.trim().length === 0) {
@@ -328,7 +360,7 @@ export class TicketService {
   }
 
   // ======================================================
-  // FIND ONE (DETALLE + HISTORIAL)
+  // FIND ONE
   // ======================================================
   async findOne(id: number) {
     const ticket = await this.prisma.ticket.findUnique({

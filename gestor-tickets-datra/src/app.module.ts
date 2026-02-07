@@ -12,6 +12,7 @@ import { RolesGuard } from './auth/roles.guard';
 import { ServiceContractModule } from './service-contract/service-contract.module';
 import { TicketHistoryModule } from './tickethistory/ticket-history.module';
 import { AdminImportClientsModule } from './admin-import-clients/admin-import-clients.module';
+import { LibreNmsModule } from './libre-nms/libre-nms.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { AdminImportClientsModule } from './admin-import-clients/admin-import-cl
     TicketModule,
     TicketHistoryModule,
     AdminImportClientsModule,
+    LibreNmsModule,
   ],
 
   providers: [

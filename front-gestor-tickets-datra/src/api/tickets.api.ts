@@ -1,118 +1,196 @@
-import http from './http';
-import type {
-  Ticket,
-  TicketHistory,
-  CreateTicketDto,
-  UpdateTicketDto,
-  TicketStatus,
-  ImpactLevel,
-} from '@/types/ticket.types';
+// ================================
+// Tickets API — Dominio real v2.0.0
+// Normalizada y defensiva (FRONT)
+// ================================
 
-/* =====================================================
-   LISTADO
-===================================================== */
-export const getTickets = async (params?: {
+import http from './http';
+import type { Ticket } from '@/types/ticket-types/ticket.types';
+import type { ImpactLevel, TicketStatus } from '@/types/enums';
+
+/* ======================================================
+   HELPERS — NORMALIZACIÓN GLOBAL
+====================================================== */
+
+/**
+ * Extrae el payload real desde respuestas tipo:
+ * - Ticket
+ * - { success: true, data: [] }
+ */
+function extractData<T>(response: any): T {
+  if (response?.data?.data !== undefined) {
+    return response.data.data;
+  }
+
+  if (response?.data !== undefined) {
+    return response.data;
+  }
+
+  return response;
+}
+
+/**
+ * Valida IDs numéricos antes de golpear backend
+ */
+function assertValidId(id: number): void {
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new Error(`ID inválido (${id})`);
+  }
+}
+
+/* ======================================================
+   QUERY PARAMS — GET /tickets
+====================================================== */
+
+export interface GetTicketsParams {
   scope?: 'mine' | 'all';
   status?: TicketStatus;
   impact?: ImpactLevel;
-  rfc?: string;
   code?: string;
+  rfc?: string;
   from?: string;
   to?: string;
   search?: string;
-}) => {
-  const { data } = await http.get<Ticket[]>('/tickets', { params });
-  return data;
+}
+
+/* ======================================================
+   CREATE — POST /tickets
+====================================================== */
+
+export interface CreateTicketPayload {
+  // CLIENTE / SERVICIO
+  clientRfc: string;
+  serviceContractId: number;
+
+  // INCIDENTE
+  impactLevel: ImpactLevel;
+  problemDescription: string;
+  eventLocation?: string;
+  estimatedStart?: string;
+
+  // INFORMACIÓN GENERAL
+  requestedBy?: string;
+  contactInfo?: string;
+}
+
+/* ======================================================
+   UPDATE INFO — PATCH /tickets/:id
+   (NO cambia estado)
+====================================================== */
+
+export interface UpdateTicketPayload {
+  requestedBy?: string;
+  contactInfo?: string;
+
+  impactLevel?: ImpactLevel;
+  problemDescription?: string;
+  eventLocation?: string;
+  estimatedStart?: string;
+
+  initialFindings?: string;
+  probableRootCause?: string;
+
+  actionsTaken?: string;
+  additionalNotes?: string;
+  correctiveAction?: boolean;
+}
+
+/* ======================================================
+   API CALLS
+====================================================== */
+
+/**
+ * LISTADO DE TICKETS
+ */
+export const getTickets = async (
+  params?: GetTicketsParams,
+): Promise<Ticket[]> => {
+  const response = await http.get('/tickets', { params });
+
+  const data = extractData<Ticket[]>(response);
+
+  return Array.isArray(data) ? data : [];
 };
 
-/* =====================================================
-   DETALLE
-===================================================== */
-export const getTicketById = async (id: number) => {
-  const { data } = await http.get<Ticket>(`/tickets/${id}`);
-  return data;
+/**
+ * DETALLE DE TICKET
+ */
+export const getTicketById = async (id: number): Promise<Ticket> => {
+  assertValidId(id);
+
+  const response = await http.get(`/tickets/${id}`);
+
+  return extractData<Ticket>(response);
 };
 
-/* =====================================================
-   CREATE
-===================================================== */
-export const createTicket = async (payload: CreateTicketDto) => {
-  const { data } = await http.post<Ticket>('/tickets', payload);
-  return data;
+/**
+ * CREAR TICKET
+ */
+export const createTicket = async (
+  payload: CreateTicketPayload,
+): Promise<Ticket> => {
+  const response = await http.post('/tickets', payload);
+
+  return extractData<Ticket>(response);
 };
 
-/* =====================================================
-   UPDATE INFO (PATCH)
-===================================================== */
+/**
+ * UPDATE DE INFORMACIÓN (NO STATUS)
+ */
 export const updateTicket = async (
   id: number,
-  payload: UpdateTicketDto,
-) => {
-  const { data } = await http.patch<Ticket>(
-    `/tickets/${id}`,
-    payload,
-  );
-  return data;
+  payload: UpdateTicketPayload,
+): Promise<Ticket> => {
+  assertValidId(id);
+
+  const response = await http.patch(`/tickets/${id}`, payload);
+
+  return extractData<Ticket>(response);
 };
 
-/* =====================================================
-   UPDATE STATUS
-===================================================== */
-export const updateTicketStatus = async (
+/* ======================================================
+   ACCIONES DE DOMINIO (STATUS)
+====================================================== */
+
+/**
+ * OPEN → RESOLVED
+ */
+export const resolveTicket = async (id: number): Promise<Ticket> => {
+  assertValidId(id);
+
+  const response = await http.patch(`/tickets/${id}/resolve`);
+
+  return extractData<Ticket>(response);
+};
+
+/**
+ * RESOLVED → CLOSED
+ */
+export const closeTicket = async (id: number): Promise<Ticket> => {
+  assertValidId(id);
+
+  const response = await http.patch(`/tickets/${id}/close`);
+
+  return extractData<Ticket>(response);
+};
+
+/**
+ * OPEN / RESOLVED → CANCELLED
+ * reason obligatorio (backend)
+ */
+export const cancelTicket = async (
   id: number,
-  status: TicketStatus,
-) => {
-  const { data } = await http.patch<Ticket>(
-    `/tickets/${id}/status`,
-    { status },
-  );
-  return data;
-};
+  reason: string,
+): Promise<Ticket> => {
+  assertValidId(id);
 
-/* =====================================================
-   REQUEST DELETE (soft delete)
-===================================================== */
-export const requestTicketDeletion = async (id: number) => {
-  const { data } = await http.delete(`/tickets/${id}`);
-  return data;
-};
+  if (!reason || !reason.trim()) {
+    throw new Error('La cancelación requiere una justificación');
+  }
 
-/* =====================================================
-   ADMIN – LIST DELETE REQUESTS
-===================================================== */
-export const getDeleteRequests = async () => {
-  const { data } = await http.get<Ticket[]>(
-    '/tickets/admin/delete-requests',
+  const response = await http.patch(
+    `/tickets/${id}/cancel`,
+    { reason },
   );
-  return data;
-};
 
-/* =====================================================
-   ADMIN – APPROVE DELETE
-===================================================== */
-export const approveDeleteTicket = async (id: number) => {
-  const { data } = await http.patch(
-    `/tickets/admin/${id}/approve-delete`,
-  );
-  return data;
-};
-
-/* =====================================================
-   ADMIN – REJECT DELETE
-===================================================== */
-export const rejectTicketDeletion = async (id: number) => {
-  const { data } = await http.patch(
-    `/tickets/admin/${id}/reject-delete`,
-  );
-  return data;
-};
-
-/* =====================================================
-   ADMIN – HISTORY
-===================================================== */
-export const getTicketHistory = async (id: number): Promise<TicketHistory[]> => {
-  const { data } = await http.get<TicketHistory[]>(
-    `/tickets/${id}/history`,
-  );
-  return data;
+  return extractData<Ticket>(response);
 };

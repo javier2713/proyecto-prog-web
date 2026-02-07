@@ -1,104 +1,262 @@
 import { useState } from 'react';
-import { Card, Button, Spinner, Alert, Form } from 'react-bootstrap';
+import {
+  Card,
+  Button,
+  Spinner,
+  Alert,
+  Modal,
+} from 'react-bootstrap';
 
-import { updateTicketStatus } from '@/api/tickets.api';
-import type { TicketStatus } from '@/types/ticket.types';
+import {
+  resolveTicket,
+  closeTicket,
+  cancelTicket,
+} from '@/api/tickets.api';
+
+import { useAuth } from '@/auth/useAuth';
+import type { TicketStatus } from '@/types/enums';
 
 /* =============================
    Props
 ============================= */
 interface TicketEditStatusProps {
   ticketId: number;
-  currentStatus: TicketStatus;
-  onStatusUpdated?: (status: TicketStatus) => void;
+  status: TicketStatus;
+  onActionCompleted?: () => void;
 }
-
-/* =============================
-   Constantes
-============================= */
-const STATUS_OPTIONS: { value: TicketStatus; label: string }[] = [
-  { value: 'OPEN', label: 'Abierto' },
-  { value: 'IN_PROGRESS', label: 'En progreso' },
-  { value: 'ON_HOLD', label: 'En espera' },
-  { value: 'RESOLVED', label: 'Resuelto' },
-  { value: 'CLOSED', label: 'Cerrado' },
-  { value: 'CANCELLED', label: 'Cancelado' },
-];
 
 /* =============================
    Componente
 ============================= */
 export default function TicketEditStatus({
   ticketId,
-  currentStatus,
-  onStatusUpdated,
+  status,
+  onActionCompleted,
 }: TicketEditStatusProps) {
-  const [status, setStatus] = useState<TicketStatus>(currentStatus);
+  const { user } = useAuth();
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
 
-  const hasChanges = status !== currentStatus;
+  /* =============================
+     Cancelación
+  ============================= */
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
 
-  const handleUpdateStatus = async () => {
+  /* =============================
+     Cierre
+  ============================= */
+  const [showCloseModal, setShowCloseModal] = useState(false);
+
+  /* =============================
+     Guards de dominio
+  ============================= */
+  if (!user) return null;
+
+  const canResolve =
+    status === 'OPEN' &&
+    ['ADMIN', 'TECNICO', 'INGENIERO'].includes(user.role);
+
+  const canClose =
+    status === 'RESOLVED' &&
+    ['ADMIN', 'INGENIERO'].includes(user.role);
+
+  const canCancel =
+    ['OPEN', 'RESOLVED'].includes(status) &&
+    user.role === 'ADMIN';
+
+  const hasActions = canResolve || canClose || canCancel;
+  if (!hasActions) return null;
+
+  /* =============================
+     Handlers
+  ============================= */
+  const handleResolve = async () => {
     try {
       setLoading(true);
       setError(null);
-      setSuccess(false);
+      setSuccess(null);
 
-      await updateTicketStatus(ticketId, status);
+      await resolveTicket(ticketId);
 
-      setSuccess(true);
-      onStatusUpdated?.(status);
+      setSuccess('Ticket resuelto correctamente.');
+      onActionCompleted?.();
     } catch {
-      setError('No fue posible actualizar el estatus del ticket.');
+      setError('No fue posible resolver el ticket.');
     } finally {
       setLoading(false);
     }
   };
 
+  const handleCloseConfirm = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      setSuccess(null);
+
+      await closeTicket(ticketId);
+
+      setShowCloseModal(false);
+      setSuccess('Ticket cerrado correctamente.');
+      onActionCompleted?.();
+    } catch {
+      setError('No fue posible cerrar el ticket.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCancelConfirm = async () => {
+    if (!cancelReason.trim()) {
+      setError('Debes indicar un motivo de cancelación.');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError(null);
+      setSuccess(null);
+
+      await cancelTicket(ticketId, cancelReason.trim());
+
+      setShowCancelModal(false);
+      setCancelReason('');
+      setSuccess('Ticket cancelado correctamente.');
+      onActionCompleted?.();
+    } catch {
+      setError('No fue posible cancelar el ticket.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /* =============================
+     Render
+  ============================= */
   return (
-    <Card className="mb-4 shadow-sm">
-      <Card.Body>
-        <h6 className="mb-3">Estatus del ticket</h6>
+    <>
+      <Card className="mb-4 shadow-sm">
+        <Card.Body>
+          <h6 className="mb-3">Acciones del ticket</h6>
 
-        {error && <Alert variant="danger">{error}</Alert>}
-        {success && (
-          <Alert variant="success">
-            Estatus actualizado correctamente
-          </Alert>
-        )}
+          {error && <Alert variant="danger">{error}</Alert>}
+          {success && <Alert variant="success">{success}</Alert>}
 
-        {/* ✅ Accesibilidad validada por axe */}
-        <Form.Group controlId="ticket-status" className="mb-3">
-          <Form.Label>Nuevo estatus</Form.Label>
+          <div className="d-flex gap-2 justify-content-end">
+            {canResolve && (
+              <Button
+                variant="primary"
+                onClick={handleResolve}
+                disabled={loading}
+              >
+                {loading ? <Spinner size="sm" /> : 'Resolver'}
+              </Button>
+            )}
 
-          <Form.Select
-            value={status}
-            onChange={(e) =>
-              setStatus(e.target.value as TicketStatus)
-            }
-            disabled={loading}
-            aria-label="Seleccionar nuevo estatus del ticket"
-          >
-            {STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Form.Select>
-        </Form.Group>
+            {canClose && (
+              <Button
+                variant="success"
+                onClick={() => setShowCloseModal(true)}
+                disabled={loading}
+              >
+                Cerrar
+              </Button>
+            )}
 
-        <div className="d-flex justify-content-end">
+            {canCancel && (
+              <Button
+                variant="danger"
+                onClick={() => setShowCancelModal(true)}
+                disabled={loading}
+              >
+                Cancelar
+              </Button>
+            )}
+          </div>
+        </Card.Body>
+      </Card>
+
+      {/* =============================
+          Modal Cierre
+      ============================= */}
+      <Modal
+        show={showCloseModal}
+        onHide={() => setShowCloseModal(false)}
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title>Cerrar ticket</Modal.Title>
+        </Modal.Header>
+
+        <Modal.Body>
+          <p className="mb-0">
+            ¿Confirmas el cierre del ticket?  
+            El estado del servicio se determinará automáticamente según el contrato asociado.
+          </p>
+        </Modal.Body>
+
+        <Modal.Footer>
           <Button
-            variant="primary"
-            onClick={handleUpdateStatus}
-            disabled={!hasChanges || loading}
+            variant="secondary"
+            onClick={() => setShowCloseModal(false)}
+            disabled={loading}
           >
-            {loading ? <Spinner size="sm" /> : 'Actualizar estatus'}
+            Volver
           </Button>
-        </div>
-      </Card.Body>
-    </Card>
+
+          <Button
+            variant="success"
+            onClick={handleCloseConfirm}
+            disabled={loading}
+          >
+            {loading ? <Spinner size="sm" /> : 'Confirmar cierre'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* =============================
+          Modal Cancelación
+      ============================= */}
+      <Modal
+        show={showCancelModal}
+        onHide={() => setShowCancelModal(false)}
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title>Cancelar ticket</Modal.Title>
+        </Modal.Header>
+
+        <Modal.Body>
+          <textarea
+            className="form-control"
+            rows={3}
+            placeholder="Motivo de cancelación"
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            disabled={loading}
+          />
+        </Modal.Body>
+
+        <Modal.Footer>
+          <Button
+            variant="secondary"
+            onClick={() => setShowCancelModal(false)}
+            disabled={loading}
+          >
+            Volver
+          </Button>
+
+          <Button
+            variant="danger"
+            onClick={handleCancelConfirm}
+            disabled={loading}
+          >
+            {loading ? <Spinner size="sm" /> : 'Confirmar cancelación'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+    </>
   );
 }

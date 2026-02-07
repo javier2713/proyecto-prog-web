@@ -1,7 +1,7 @@
 // ================================
 // Prisma Schema — Gestor de Tickets Datra
 // Versión: v2.0.0
-// Fecha: 06-Enero-2026
+// Fecha: 28-Enero-2026
 // ================================
 
 generator client {
@@ -261,4 +261,31 @@ model TicketHistory {
   @@index([ticketId])
   @@index([eventType])
   @@index([createdAt])
+}
+
+model LibreNmsAlert {
+  id           Int      @id @default(autoincrement())
+
+  alertId      String   @unique
+  alertName    String
+  severity     String
+  state        String
+
+  deviceHost   String
+  deviceIp     String
+  deviceLocation String?
+
+  detectedAt   DateTime
+
+  read         Boolean  @default(false)
+  resolved     Boolean  @default(false)
+
+  rawPayload   Json?
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([state])
+  @@index([read])
+  @@index([resolved])
 }

@@ -1,15 +1,20 @@
-import type { User } from './user.types';
+import type { UserRole } from './enums';
 
-/**
- * Usuario autenticado
- * (por ahora igual a User, pero puede extenderse)
- */
-export type AuthUser = User;
+export interface AuthUser {
+  id: number;
+  name: string;
+  email: string;
+  role: UserRole;
+}
+
 
 /**
  * Respuesta de login
  */
 export interface LoginResponse {
+  message: string;
   access_token: string;
   expires_in: string;
+  user: AuthUser;
 }
+

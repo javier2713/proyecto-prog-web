@@ -236,17 +236,17 @@ Define el **contrato interno real**:
 
 ```ts
 export interface ClientServiceRow {
-  clientRfc: string;
-  clientNumber: string;
+  clientRfc!: string;
+  clientNumber!: string;
   companyName?: string;
   businessName?: string;
   location?: string;
   clientActive: boolean;
 
-  serviceName: ServiceContractName;
-  priorityLevel: number;
-  slaHours: number;
-  serviceActive: boolean;
+  serviceName!: ServiceContractName;
+  priorityLevel!: number;
+  slaHours!: number;
+  serviceActive!: boolean;
 }
 ```
 

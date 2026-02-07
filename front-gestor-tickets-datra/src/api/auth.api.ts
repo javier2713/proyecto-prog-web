@@ -1,20 +1,33 @@
 import http from './http';
-import type { AuthUser } from '@/types/auth.types';
+import type { LoginResponse } from '@/types/auth.types';
 
-export interface LoginResponse {
-  access_token: string;
-  expires_in?: string;
-  user: AuthUser;
+/**
+ * Respuesta real del backend
+ */
+interface LoginApiResponse {
+  success: boolean;
+  data: LoginResponse;
 }
 
+/**
+ * Request de login
+ * Endpoint público
+ */
 export const loginRequest = async (
   email: string,
   password: string,
 ): Promise<LoginResponse> => {
-  const { data } = await http.post<LoginResponse>('/auth/login', {
-    email,
-    password,
-  });
+  const { data } = await http.post<LoginApiResponse>(
+    '/auth/login',
+    {
+      email,
+      password,
+    },
+  );
 
-  return data;
+  /**
+   * Normalizamos contrato:
+   * frontend SOLO trabaja con LoginResponse
+   */
+  return data.data;
 };

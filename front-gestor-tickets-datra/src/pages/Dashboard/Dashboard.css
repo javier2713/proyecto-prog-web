@@ -34,6 +34,35 @@
 .dashboard .form-control,
 .dashboard .form-select {
   font-size: 0.85rem;
+  transition: all 0.2s ease-in-out;
+}
+
+/* Animación al hover en inputs de fecha */
+.dashboard .form-control:hover,
+.dashboard .form-select:hover {
+  transform: scale(1.02);
+}
+
+/* Animación al focus */
+.dashboard .form-control:focus,
+.dashboard .form-select:focus {
+  transform: scale(1.02);
+}
+
+/* Ícono de calendario en inputs tipo date */
+.dashboard .form-control[type="date"]::after {
+  transition: all 0.2s ease-in-out;
+}
+
+/* Animación para los iconos dentro de los selects */
+.dashboard .form-select {
+  background-position: right 0.75rem center;
+  background-size: 16px 12px;
+}
+
+.dashboard .form-select:hover::after,
+.dashboard .form-select:focus::after {
+  transform: scale(1.1);
 }
 
 /* ==========================

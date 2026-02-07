@@ -47,12 +47,23 @@ export class UserController {
   async findAll() {
     return this.userService.findAll();
   }
+  // ======================================================
+  // GET /users/me
+  // Obtener perfil propio (SELF)
+  // ======================================================
+  @Get('me')
+  @Roles(UserRole.ADMIN, UserRole.INGENIERO, UserRole.TECNICO)
+  @HttpCode(HttpStatus.OK)
+  async findMe(@Req() req: RequestWithUser) {
+    return this.userService.findMe(req.user.id);
+  }
 
   // ======================================================
   // GET /users/:id
   // ADMIN o el mismo usuario
   // ======================================================
   @Get(':id')
+  @Roles(UserRole.ADMIN, UserRole.INGENIERO, UserRole.TECNICO)
   @HttpCode(HttpStatus.OK)
   async findOne(@Param('id') id: string, @Req() req: RequestWithUser) {
     const userId = Number(id);
@@ -73,6 +84,7 @@ export class UserController {
   // Actualizar datos propios (SELF)
   // ======================================================
   @Patch('me')
+  @Roles(UserRole.ADMIN, UserRole.INGENIERO, UserRole.TECNICO)
   @HttpCode(HttpStatus.OK)
   async updateSelf(
     @Req() req: RequestWithUser,
@@ -86,7 +98,7 @@ export class UserController {
   // Admin update (rol / email / estado)
   // ======================================================
   @Patch(':id')
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.INGENIERO, UserRole.TECNICO)
   @HttpCode(HttpStatus.OK)
   async adminUpdate(@Param('id') id: string, @Body() dto: AdminUpdateUserDto) {
     const userId = Number(id);

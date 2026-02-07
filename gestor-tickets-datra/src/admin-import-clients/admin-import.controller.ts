@@ -9,7 +9,10 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 
 import { AdminImportClientsService } from './admin-import-clients.service';
-import { ClientServiceCsvParser } from './csv/client-service.parser';
+import {
+  ClientServiceCsvParser,
+  ParsedClientServiceRow,
+} from './csv/client-service.parser';
 import { ClientServiceValidator } from './csv/client-service.validator';
 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -21,27 +24,32 @@ interface UploadedCsvFile {
   buffer: Buffer;
 }
 
+/**
+ * Type guard:
+ * Garantiza que data !== null
+ */
+function isParsedValidRow(
+  row: ParsedClientServiceRow,
+): row is ParsedClientServiceRow & {
+  data: NonNullable<ParsedClientServiceRow['data']>;
+} {
+  return row.data !== null;
+}
+
 @Controller('admin/import-clients')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class AdminImportClientsController {
   constructor(private readonly importService: AdminImportClientsService) {}
 
-  // =========================
-  // IMPORT CLIENTS (ADMIN)
-  // =========================
   @Post()
   @Roles(UserRole.ADMIN)
   @UseInterceptors(FileInterceptor('file'))
   async importClients(@UploadedFile() file: unknown) {
     // =========================
-    // File validation (STRICT)
+    // File validation
     // =========================
-    if (!file || typeof file !== 'object') {
+    if (!file || typeof file !== 'object' || !('buffer' in file)) {
       throw new BadRequestException('CSV file is required');
-    }
-
-    if (!('buffer' in file)) {
-      throw new BadRequestException('Invalid CSV upload');
     }
 
     const csvFile = file as UploadedCsvFile;
@@ -51,21 +59,45 @@ export class AdminImportClientsController {
     }
 
     // =========================
-    // Parse CSV
+    // Parse CSV (NO throw)
     // =========================
-    const parsedRows = ClientServiceCsvParser.parse(csvFile.buffer);
+    const parsed = ClientServiceCsvParser.parse(csvFile.buffer);
 
-    if (parsedRows.length === 0) {
-      throw new BadRequestException('CSV contains no data rows');
+    if (parsed.length === 0) {
+      return {
+        summary: {
+          totalRows: 0,
+          validRows: 0,
+          invalidRows: 0,
+          clientsUpserted: 0,
+          serviceContractsUpserted: 0,
+        },
+        errors: [],
+      };
     }
 
     // =========================
-    // Validate domain
+    // Parser errors
     // =========================
-    const validationResult = ClientServiceValidator.validate(parsedRows);
+    const parserErrors = parsed
+      .filter((r) => r.data === null)
+      .map((r) => ({
+        row: r.rowNumber,
+        reason: r.error ?? 'CSV_PARSE_ERROR',
+      }));
 
     // =========================
-    // Persist valid rows
+    // Parsed valid rows (TYPE SAFE)
+    // =========================
+    const validParsedRows = parsed.filter(isParsedValidRow);
+
+    // =========================
+    // Domain validation
+    // =========================
+    const validationResult = ClientServiceValidator.validate(validParsedRows);
+
+    // =========================
+    // Persist
     // =========================
     let importResult = {
       clientsUpserted: 0,
@@ -79,16 +111,16 @@ export class AdminImportClientsController {
     }
 
     // =========================
-    // Final response
+    // Final response (ALWAYS)
     // =========================
     return {
       summary: {
-        totalRows: parsedRows.length,
+        totalRows: parsed.length,
         validRows: validationResult.validRows.length,
-        invalidRows: validationResult.errors.length,
+        invalidRows: parserErrors.length + validationResult.errors.length,
         ...importResult,
       },
-      errors: validationResult.errors,
+      errors: [...parserErrors, ...validationResult.errors],
     };
   }
 }

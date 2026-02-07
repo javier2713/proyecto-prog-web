@@ -44,11 +44,22 @@ export class UserService {
         role: data.role ?? UserRole.TECNICO,
         active: true,
       },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        active: true,
+        deactivatedAt: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
   }
 
   // ======================================================
   // FIND BY EMAIL (AUTH)
+  // ⚠️ Se deja intacto porque AUTH necesita password
   // ======================================================
   async findByEmail(email: string) {
     return this.prisma.user.findUnique({
@@ -62,7 +73,42 @@ export class UserService {
   async findAll() {
     return this.prisma.user.findMany({
       orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        active: true,
+        deactivatedAt: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
+  }
+
+  // ======================================================
+  // FIND ME (SELF)
+  // ======================================================
+  async findMe(userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        active: true,
+        deactivatedAt: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    if (!user || !user.active) {
+      throw new ForbiddenException('Usuario inactivo o inválido');
+    }
+
+    return user;
   }
 
   // ======================================================
@@ -71,6 +117,16 @@ export class UserService {
   async findOne(id: number) {
     const user = await this.prisma.user.findUnique({
       where: { id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        active: true,
+        deactivatedAt: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
 
     if (!user) {
@@ -105,6 +161,16 @@ export class UserService {
     return this.prisma.user.update({
       where: { id: userId },
       data: updateData,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        active: true,
+        deactivatedAt: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
   }
 
@@ -147,6 +213,16 @@ export class UserService {
     return this.prisma.user.update({
       where: { id: userId },
       data: updateData,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        active: true,
+        deactivatedAt: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
   }
 }
