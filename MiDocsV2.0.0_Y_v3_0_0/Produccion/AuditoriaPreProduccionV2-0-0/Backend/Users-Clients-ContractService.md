@@ -1,5 +1,3 @@
-Perfecto. Sigo **exactamente** tu metodología y **no salto capas**.
-Voy módulo por módulo y cierro con **dictamen formal** y **deuda documentada**.
 
 ---
 

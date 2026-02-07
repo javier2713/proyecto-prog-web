@@ -1,7 +1,7 @@
 // ================================
 // Prisma Schema — Gestor de Tickets Datra
 // Versión: v2.0.0
-// Fecha: 06-Enero-2026
+// Fecha: 28-Enero-2026
 // ================================
 
 generator client {
