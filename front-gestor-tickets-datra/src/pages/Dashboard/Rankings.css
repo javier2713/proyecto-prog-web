@@ -1,0 +1,17 @@
+/* Basic layout for the rankings page */
+.rankings-page {
+	background-color: #f8f9fa;
+	min-height: 100%;
+}
+
+/* Limit height for lists and keep them scrollable */
+.scrollable-container {
+	max-height: 320px;
+	overflow-y: auto;
+}
+
+/* Keep badges aligned in small rows */
+.rankings-page .badge {
+	min-width: 48px;
+	text-align: center;
+}
