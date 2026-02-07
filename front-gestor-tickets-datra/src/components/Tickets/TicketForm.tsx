@@ -131,17 +131,16 @@ function RfcSearchField({ isEdit }: { isEdit: boolean }) {
 
   return (
     <>
-      <div className="col-md-6 mb-3" style={{ position: 'relative' }}>
+      <div className="col-md-6 mb-3 rfc-search-container">
         <label className="form-label">RFC del cliente</label>
         
         {/* Input con autocompletado */}
         <Field
           name="clientRfc"
-          className="form-control"
+          className="form-control rfc-search-input"
           disabled={isEdit}
           autoComplete="off"
           placeholder="Escriba el RFC para buscar..."
-          style={{ textTransform: 'uppercase' }}
         />
         
         <ErrorMessage
@@ -152,43 +151,17 @@ function RfcSearchField({ isEdit }: { isEdit: boolean }) {
 
         {/* Dropdown con resultados */}
         {!isEdit && showDropdown && searchResults.length > 0 && (
-          <div
-            style={{
-              position: 'absolute',
-              top: '100%',
-              left: '15px',
-              right: '15px',
-              zIndex: 1000,
-              backgroundColor: 'white',
-              border: '1px solid #dee2e6',
-              borderRadius: '0.375rem',
-              marginTop: '4px',
-              maxHeight: '250px',
-              overflowY: 'auto',
-              boxShadow: '0 0.5rem 1rem rgba(0,0,0,0.15)',
-            }}
-          >
+          <div className="rfc-search-dropdown">
             {searchResults.map((client) => (
               <div
                 key={client.rfc}
+                className="rfc-search-item"
                 onClick={() => handleRfcSelect(client)}
-                style={{
-                  padding: '0.75rem 1rem',
-                  cursor: 'pointer',
-                  borderBottom: '1px solid #f1f3f5',
-                  transition: 'background-color 0.15s ease',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = '#f8f9fa';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'white';
-                }}
               >
-                <div style={{ fontWeight: 600, color: '#2563eb' }}>
+                <div className="rfc-search-item-rfc">
                   {client.rfc}
                 </div>
-                <div style={{ fontSize: '0.875rem', color: '#6c757d' }}>
+                <div className="rfc-search-item-name">
                   {client.companyName || client.businessName}
                 </div>
               </div>

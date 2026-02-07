@@ -50,70 +50,6 @@ export default function AppRoutes() {
       <Route path="dashboard">
         <Route index element={<Dashboard />} />
 
-<<<<<<< HEAD
-          {/* Analytics Dashboard */}
-          <Route
-            path="dashboard/analytics"
-            element={
-              <RequireRole allowedRoles={['ADMIN', 'INGENIERO', 'TECNICO']}>
-                <TicketsAnalyticsDashboard />
-              </RequireRole>
-            }
-          />
-
-          {/* Rankings Dashboard */}
-          <Route
-            path="dashboard/rankings"
-            element={
-              <RequireRole allowedRoles={['ADMIN', 'INGENIERO', 'TECNICO']}>
-                <Rankings />
-              </RequireRole>
-            }
-          />
-
-          {/* =======================
-              USERS (ADMIN)
-          ======================= */}
-          <Route
-            path="users"
-            element={
-                <Users />
-            }
-          />
-
-          <Route
-            path="users/create"
-            element={
-              <RequireRole allowedRoles={['ADMIN']}>
-                <UserCreate />
-              </RequireRole>
-            }
-          />
-
-          {/* Vista de usuario */} 
-          <Route path="users/:id" element={ <UserView /> } />
-
-          {/* =======================
-              TICKETS
-          ======================= */}
-          <Route path="tickets" element={<TicketsList />} />
-          <Route path="tickets/create" element={<TicketCreate />} />
-          <Route path="tickets/:id" element={<TicketView />} />
-          <Route path="tickets/:id/edit" element={<TicketEdit />} />
-
-          {/* =======================
-              HISTORY (ADMIN/ENGINEER)
-          ======================= */}
-          <Route
-            path="historial"
-            element={
-              <RequireRole allowedRoles={['ADMIN', 'INGENIERO']}>
-                <History />
-              </RequireRole>
-            }
-          />
-        </Route>
-=======
         <Route
           path="analytics"
           element={
@@ -122,8 +58,17 @@ export default function AppRoutes() {
             </RequireRole>
           }
         />
->>>>>>> 20355eff0a5f103988129d4538bddbdba393f1f8
       </Route>
+                {/* Rankings Dashboard */}
+          <Route
+            path="dashboard/rankings"
+            element={
+              <RequireRole allowedRoles={[UserRole.ADMIN, UserRole.INGENIERO, UserRole.TECNICO]}>
+                <Rankings />
+              </RequireRole>
+            }
+          />
+
 
       {/* USERS */}
       <Route

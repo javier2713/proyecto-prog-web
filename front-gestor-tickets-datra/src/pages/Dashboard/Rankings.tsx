@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Card, Row, Col, Spinner, Alert, Table, Badge } from 'react-bootstrap';
 import { getTickets } from '@/api/tickets.api';
 import { useAuth } from '@/auth/useAuth';
-import type { Ticket } from '@/types/ticket.types';
+import type { Ticket } from '@/types/ticket-types/ticket.types';
+import './Rankings.css';
 
 interface UserStats {
   name: string;
@@ -85,7 +86,7 @@ export default function Rankings() {
       stats.byDay[day] = (stats.byDay[day] || 0) + 1;
 
       // Por usuario
-      const userName = ticket.createdBy.name;
+      const userName = ticket.createdBy?.name || 'Unknown';
       stats.byUser[userName] = (stats.byUser[userName] || 0) + 1;
     });
 
@@ -96,7 +97,7 @@ export default function Rankings() {
     const userMap = new Map<string, { tickets: Ticket[], name: string }>();
 
     tickets.forEach(ticket => {
-      const userName = ticket.createdBy.name;
+      const userName = ticket.createdBy?.name || 'Unknown';
       if (!userMap.has(userName)) {
         userMap.set(userName, { tickets: [], name: userName });
       }
@@ -124,7 +125,7 @@ export default function Rankings() {
         const created = new Date(t.createdAt);
         const now = new Date();
         const daysDiff = (now.getTime() - created.getTime()) / (1000 * 60 * 60 * 24);
-        return (t.status === 'OPEN' || t.status === 'IN_PROGRESS') && daysDiff > 7;
+        return (t.status === 'OPEN') && daysDiff > 7;
       }).length;
 
       userStats.push({
@@ -271,7 +272,7 @@ export default function Rankings() {
               <h5 className="mb-0">🚨 Tickets Más Problemáticos</h5>
             </Card.Header>
             <Card.Body>
-              <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
+              <div className="scrollable-container">
                 {getTopProblematicTickets().map((ticket) => (
                   <div key={ticket.id} className="d-flex justify-content-between align-items-center mb-2 p-2 border rounded">
                     <div>
@@ -331,7 +332,7 @@ export default function Rankings() {
               <h5 className="mb-0">🕐 Horas Pico de Tickets</h5>
             </Card.Header>
             <Card.Body>
-              <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
+              <div className="scrollable-container">
                 {stats && Object.entries(stats.byHour)
                   .sort(([,a], [,b]) => b - a)
                   .slice(0, 10)
@@ -353,7 +354,7 @@ export default function Rankings() {
               <h5 className="mb-0">📅 Días con Más Carga</h5>
             </Card.Header>
             <Card.Body>
-              <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
+              <div className="scrollable-container">
                 {stats && Object.entries(stats.byDay)
                   .sort(([,a], [,b]) => b - a)
                   .map(([day, count]) => (
@@ -374,7 +375,7 @@ export default function Rankings() {
               <h5 className="mb-0">🏷️ Tipos de Tickets Más Comunes</h5>
             </Card.Header>
             <Card.Body>
-              <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
+              <div className="scrollable-container">
                 {stats && Object.entries(stats.byImpact)
                   .sort(([,a], [,b]) => b - a)
                   .map(([impact, count]) => (

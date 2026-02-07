@@ -17,4 +17,3 @@ export interface LoginResponse {
   expires_in: string;
   user: AuthUser;
 }
-
