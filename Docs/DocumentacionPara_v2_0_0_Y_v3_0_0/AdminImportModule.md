@@ -1,167 +1,66 @@
 
 ---
 
-# 1️⃣ Diseño **REAL** del CSV
+# 📦 Módulo AdminImportClients
 
-( columnas exactas + validaciones **derivadas directamente del schema** )
+**Gestor de Tickets DATRA – v2.0.0**
 
-Este CSV **NO inventa campos**, **NO abstrae enums**, **NO usa nombres libres**.
-Todo mapea **1:1** contra `Client` y `ServiceContract`.
+Este módulo permite la **importación masiva de clientes y contratos de servicio** mediante un archivo CSV oficial, accesible únicamente para usuarios con rol **ADMIN**.
 
----
-
-## 📄 CSV oficial: `clients_service_contracts.csv`
-
-### 🔹 Regla estructural
-
-👉 **1 fila = 1 ServiceContract**
-👉 Un mismo RFC puede aparecer múltiples veces
+La importación **procesa correctamente los datos válidos**, persiste la información en base de datos y delega la **verificación visual final al frontend**, manteniendo el flujo robusto y tolerante a errores.
 
 ---
 
-## 🧱 Columnas EXACTAS
+## 🎯 Objetivo del módulo
 
-```csv
-clientRfc,clientNumber,companyName,businessName,location,clientActive,serviceName,priorityLevel,slaHours,serviceActive
+* Importar clientes (`Client`) y contratos de servicio (`ServiceContract`)
+* Soportar múltiples contratos por cliente
+* Evitar duplicados y conflictos
+* No bloquear la importación completa por errores parciales
+* Garantizar integridad de datos en base de datos
+* Mantener una experiencia de usuario simple y confiable
+
+---
+
+## 🧩 Arquitectura general
+
+```
+Frontend (CSVUploadCard)
+        ↓
+POST /admin/import-clients
+        ↓
+CSV Parser (no lanza throw)
+        ↓
+Validator (reglas de dominio)
+        ↓
+Service (Prisma Transaction)
+        ↓
+Base de datos
 ```
 
 ---
 
-## 🧩 Mapeo exacto a Prisma
+## 🔐 Seguridad y acceso
 
-### CLIENT
+* Endpoint protegido con:
 
-| CSV          | Prisma              | Regla                 |
-| ------------ | ------------------- | --------------------- |
-| clientRfc    | Client.rfc          | **PK**, requerido     |
-| clientNumber | Client.clientNumber | **UNIQUE**, requerido |
-| companyName  | Client.companyName  | opcional              |
-| businessName | Client.businessName | opcional              |
-| location     | Client.location     | opcional              |
-| clientActive | Client.active       | boolean, default true |
+  * `JwtAuthGuard`
+  * `RolesGuard`
+* Solo usuarios con rol:
 
----
-
-### SERVICE CONTRACT
-
-| CSV           | Prisma                        | Regla                        |
-| ------------- | ----------------------------- | ---------------------------- |
-| serviceName   | ServiceContract.name          | **enum ServiceContractName** |
-| priorityLevel | ServiceContract.priorityLevel | int ≥ 1                      |
-| slaHours      | ServiceContract.slaHours      | int > 0                      |
-| serviceActive | ServiceContract.active        | boolean                      |
+  ```ts
+  UserRole.ADMIN
+  ```
 
 ---
 
-## 🔐 Validaciones **OBLIGATORIAS**
+## 📂 Backend – Estructura del módulo
 
-### RFC
-
-* string
-* no vacío
-* trim
-* case-insensitive
-* PK → `Client`
-
----
-
-### clientNumber
-
-* string
-* único global
-* **NO se recalcula**
-* si existe y RFC distinto → **ERROR FATAL**
-
----
-
-### serviceName
-
-Debe coincidir **exactamente** con el enum:
-
-```ts
-ServiceContractName
 ```
-
-Ejemplos válidos:
-
-```text
-INTERNET_DEDICADO_1_GB
-INTERNET_COMPARTIDO_500_MB
-ENLACE_PUNTO_A_PUNTO
-```
-
-❌ `"Internet 1GB"` → inválido
-❌ `"DEDICADO_1GB"` → inválido
-
----
-
-### priorityLevel
-
-* integer
-* mínimo `1`
-* menor = más prioritario
-* no se normaliza
-
----
-
-### slaHours
-
-* integer
-* > 0
-* usado por SLA real
-
----
-
-### serviceActive / clientActive
-
-Valores permitidos:
-
-```text
-true | false | 1 | 0
-```
-
----
-
-## 🧪 Ejemplo REAL válido
-
-```csv
-clientRfc,clientNumber,companyName,businessName,location,clientActive,serviceName,priorityLevel,slaHours,serviceActive
-ABC010203AA1,CL-000123,Empresa Datra SA,Datra,CDMX,true,INTERNET_DEDICADO_1_GB,1,4,true
-ABC010203AA1,CL-000123,Empresa Datra SA,Datra,CDMX,true,ENLACE_PUNTO_A_PUNTO,2,8,true
-XYZ990011BB2,CL-000124,Cliente Norte,Cliente Norte,MTY,true,INTERNET_COMPARTIDO_500_MB,3,24,true
-```
-
----
-
-## 🔁 Comportamiento backend **REAL**
-
-* Cliente:
-
-  * `rfc` existe → update parcial
-  * `rfc` no existe → create
-* ServiceContract:
-
-  * `(clientRfc + name)` existe → update
-  * no existe → create
-* Nunca se borra
-* Solo se **activa / desactiva**
-
----
-
-# 2️⃣ Diseño REAL del `AdminImportModule`
-
-No abstracto, no teórico.
-Esto es **lo mínimo correcto** para producción.
-
----
-
-## 📁 Estructura FINAL
-
-```text
-admin-import/
-├── admin-import.module.ts
+src/admin-import-clients/
 ├── admin-import.controller.ts
-├── admin-import.service.ts
+├── admin-import-clients.service.ts
+├── admin-import-clients.module.ts
 ├── csv/
 │   ├── client-service.parser.ts
 │   ├── client-service.validator.ts
@@ -170,112 +69,188 @@ admin-import/
 
 ---
 
-## 🎯 Responsabilidades EXACTAS
+## 📥 Endpoint principal
 
-### admin-import.controller.ts
+### `POST /admin/import-clients`
 
-✔ Endpoint protegido `ADMIN`
-✔ Recibe archivo CSV
-✔ Devuelve resumen de importación
+**Content-Type:** `multipart/form-data`
+**Campo requerido:** `file` (CSV)
 
-```http
-POST /admin/import/clients
+---
+
+## 📄 CSV oficial soportado
+
+### Nombre lógico
+
+`clients_service_contracts.csv`
+
+### Encabezados obligatorios
+
+```csv
+clientRfc,clientNumber,companyName,businessName,location,clientActive,serviceName,priorityLevel,slaHours,serviceActive
 ```
 
----
+### Reglas por fila
 
-### admin-import.service.ts
-
-✔ Orquesta el flujo
-✔ Ejecuta transacciones Prisma
-✔ NO parsea CSV directamente
-
-Flujo:
-
-1. Parse CSV
-2. Validar filas
-3. Agrupar por RFC
-4. Ejecutar upsert
-5. Retornar métricas
+* **1 fila = 1 contrato de servicio**
+* Un cliente puede repetirse si cambia `serviceName`
+* `(clientRfc + serviceName)` debe ser único dentro del CSV
 
 ---
 
-### client-service.parser.ts
+## 📘 Campos documentados
 
-✔ CSV → objetos tipados
-✔ Trim, normalización básica
-✔ Conversión booleans / ints
-
----
-
-### client-service.validator.ts
-
-✔ Validaciones de dominio:
-
-* RFC
-* clientNumber
-* enum ServiceContractName
-* SLA
-* priority
-
-✔ Detecta:
-
-* conflictos de RFC / clientNumber
-* enums inválidos
-* filas incompletas
+| Campo         | Tipo    | Requerido | Descripción                       |
+| ------------- | ------- | --------- | --------------------------------- |
+| clientRfc     | string  | ✅         | RFC del cliente (12–13 chars)     |
+| clientNumber  | string  | ✅         | Número interno del cliente        |
+| companyName   | string  | ❌         | Razón social                      |
+| businessName  | string  | ❌         | Nombre comercial                  |
+| location      | string  | ❌         | Ciudad o ubicación                |
+| clientActive  | boolean | ❌         | Estado del cliente (default true) |
+| serviceName   | enum    | ✅         | Enum Prisma `ServiceContractName` |
+| priorityLevel | number  | ✅         | Entero ≥ 1                        |
+| slaHours      | number  | ✅         | Horas SLA (> 0)                   |
+| serviceActive | boolean | ❌         | Estado del contrato               |
 
 ---
 
-### client-service.types.ts
+## ✅ Ejemplo de CSV válido
 
-Define el **contrato interno real**:
+```csv
+clientRfc,clientNumber,companyName,businessName,location,clientActive,serviceName,priorityLevel,slaHours,serviceActive
+ABC010203AA1,CL-000101,Empresa Uno SA,Empresa Uno,Tijuana,true,INTERNET_DEDICADO_1_GB,1,4,true
+ABC010203AA1,CL-000101,Empresa Uno SA,Empresa Uno,Tijuana,true,ENLACE_PUNTO_A_PUNTO,2,8,true
+BCD020304BB2,CL-000102,Servicios Norte SA,Servicios Norte,Monterrey,true,INTERNET_COMPARTIDO_500_MB,3,24,true
+```
+
+✔ Este archivo se importa correctamente
+✔ Clientes y contratos se reflejan en la base de datos
+
+---
+
+## ⚠️ Ejemplo de CSV inválido
+
+```csv
+clientRfc,clientNumber,companyName
+ABC010203AA1,CL-000101,Empresa Uno SA
+```
+
+❌ Falta columnas obligatorias
+❌ Backend responde `400 Bad Request`
+
+---
+
+## 🧠 Parser CSV (Backend)
+
+Archivo:
+`csv/client-service.parser.ts`
+
+### Características clave
+
+* ❌ **Nunca lanza `throw` por fila**
+* Cada fila se convierte en:
+
+  * `data` válida **o**
+  * `error` con número de fila
+* Permite continuar el flujo aun con errores parciales
 
 ```ts
-export interface ClientServiceRow {
-  clientRfc: string;
-  clientNumber: string;
-  companyName?: string;
-  businessName?: string;
-  location?: string;
-  clientActive: boolean;
-
-  serviceName: ServiceContractName;
-  priorityLevel: number;
-  slaHours: number;
-  serviceActive: boolean;
+ParsedClientServiceRow {
+  rowNumber: number;
+  data: ClientServiceRow | null;
+  error?: string;
 }
 ```
 
 ---
 
-## 📦 Resultado REAL del import
+## 🧪 Validator de dominio
 
-```json
-{
-  "clientsUpserted": 42,
-  "serviceContractsCreated": 68,
-  "serviceContractsUpdated": 12,
-  "rowsWithErrors": 3,
-  "errors": [
-    {
-      "row": 17,
-      "reason": "serviceName INVALID_ENUM"
-    }
-  ]
-}
-```
+Archivo:
+`csv/client-service.validator.ts`
+
+### Valida reglas de negocio:
+
+* RFC válido
+* Conflictos de `clientNumber` por RFC
+* Duplicados `(clientRfc + serviceName)`
+* Enum `ServiceContractName`
+* `priorityLevel >= 1`
+* `slaHours > 0`
+
+✔ Solo filas válidas pasan al servicio
+❌ Errores se reportan pero **no bloquean el proceso**
 
 ---
 
-# 3️⃣ Impacto REAL en Prisma v2.0.0
+## 💾 Servicio de persistencia
 
-## ❌ Cambios requeridos: **NINGUNO**
+Archivo:
+`admin-import-clients.service.ts`
 
-✔ Client ya existe
-✔ ServiceContract ya existe
-✔ Relaciones correctas
-✔ Índices suficientes
+### Comportamiento
 
-El módulo **consume el modelo**, no lo modifica.
+* Agrupa filas por `clientRfc`
+* Ejecuta una **transacción Prisma**
+* `upsert` de cliente
+* `create` o `update` de contratos
+* Contadores internos para métricas
+
+---
+
+## 📤 Respuesta del backend (estado actual)
+
+### En v2.0.0:
+
+* El backend **siempre procesa los datos válidos**
+* La respuesta HTTP puede ser:
+
+  * `200` → importación enviada
+  * `400` → CSV vacío o mal formado
+
+> ⚠️ El `summary` y el detalle de errores **no se utilizan activamente en frontend en esta versión**
+
+---
+
+## 🎨 Frontend – Integración actual
+
+### Componente activo
+
+`CSVUploadCard.tsx`
+
+### Comportamiento UX definido
+
+| Escenario                            | Mensaje                               |
+| ------------------------------------ | ------------------------------------- |
+| CSV válido o parcialmente válido     | ✅ “Importación enviada correctamente” |
+| CSV vacío / columnas faltantes (400) | ❌ Error visible                       |
+| Importación enviada                  | 👀 Usuario confirma manualmente       |
+
+---
+
+## 🧾 Decisión de diseño (v2.0.0)
+
+> **No se muestra resumen automático en UI**
+
+Motivos:
+
+* Evitar inconsistencias entre parser / validator / summary
+* La importación ya se refleja correctamente en la lista de clientes
+* El usuario valida visualmente los resultados reales
+
+🔒 El sistema **no miente**
+🔒 No se bloquean datos válidos
+🔒 No se rompe el flujo por errores parciales
+
+---
+
+## ✅ Estado final del módulo
+
+* ✔ Backend funcional y estable
+* ✔ Importación comprobada en DB
+* ✔ Frontend alineado al comportamiento real
+* ✔ Errores críticos visibles
+* ✔ Flujo cerrado para v2.0.0
 
 ---

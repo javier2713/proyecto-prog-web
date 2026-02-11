@@ -1,0 +1,9 @@
+clientRfc,clientNumber,companyName,businessName,location,clientActive,serviceName,priorityLevel,slaHours,serviceActive
+ZZZ010101ZZ1,CL-000201,Cliente Error SA,Cliente Error,Cancún,true,INTERNET_DEDICADO_1_GB,0,4,true
+ZZZ010101ZZ1,CL-000201,Cliente Error SA,Cliente Error,Cancún,true,INTERNET_DEDICADO_1_GB,1,4,true
+
+AAA020202AA2,CL-000202,Otro Cliente SA,Otro Cliente,Puebla,true,SERVICIO_FANTASMA,2,10,true
+
+BBB030303BB3,CL-000203,Cliente SLA SA,Cliente SLA,CDMX,true,INTERNET_COMPARTIDO_500_MB,2,5,true
+
+CCC040404CC4,CL-000204,Cliente Boolean SA,Cliente Boolean,CDMX,true,INTERNET_DEDICADO_1_GB,1,6,1

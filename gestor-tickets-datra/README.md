@@ -1,379 +1,732 @@
+﻿﻿
+---
+
+# 🎫 Gestor de Tickets DATRA — Backend
+
+**Core Operativo y de Dominio del Sistema**
+
+**Versión:** v2.0.0  
+**Estado:** ✅ Congelado · Estable · Producción controlada  
+**Rol:** Autoridad absoluta del dominio  
 
 ---
 
-# 🎫 Gestor de Tickets Datra — Backend (NestJS)
+## 📌 Visión General
 
-Backend oficial del sistema **Gestor de Tickets Datra**, desarrollado con **NestJS + Prisma**, orientado a un entorno empresarial, con **reglas de negocio centralizadas**, **control de acceso por roles** y **contrato estable para frontend productivo**.
+El **Backend del Gestor de Tickets DATRA** es el **núcleo operativo y de decisión del sistema**.  
+Define, valida y gobierna **todas las reglas de negocio**, flujos de estado, permisos, auditoría y persistencia.
 
-Este backend es la **fuente única de verdad** del sistema.
+La versión **v2.0.0** representa un **dominio cerrado**, utilizado en operación real y preparado para despliegue on-premise sin reestructuración.
 
----
+📌 Principio rector:
 
-## 🚀 Objetivo del Backend
-
-Proveer una API robusta y segura que permita:
-
-* Autenticación real con JWT
-* Control estricto de acceso por roles
-* Gestión completa del ciclo de vida de tickets
-* Eliminación controlada (soft delete)
-* Auditoría y trazabilidad
-* Contratos estables para frontend
-* Escalabilidad futura sin refactor crítico
+> **Si el backend no lo permite, no existe.**
 
 ---
 
-## ✅ Estado Actual del Sistema (Cierre Sprint 3)
+## 🎯 Responsabilidades del Backend
 
-El backend se encuentra en estado:
-
-> **🟢 FUNCIONAL · 🟢 ESTABLE · 🟢 CONGELADO**
-
-Listo para:
-
-* Integración frontend real
-* Demo funcional
-* Producción controlada
+- Validar autenticación y autorización (JWT + roles)
+- Gobernar el ciclo de vida de tickets
+- Garantizar auditoría completa e inmutable
+- Exponer contratos HTTP estables
+- Integrar sistemas externos de forma controlada
+- Proteger la consistencia del modelo de datos
 
 ---
 
-## 🔐 1. Autenticación y Seguridad
+## 🧱 Stack Tecnológico
 
-| Funcionalidad                | Estado |
-| ---------------------------- | ------ |
-| Registro de usuarios         | ✅      |
-| Login con JWT                | ✅      |
-| Expiración de token          | ✅      |
-| `JwtAuthGuard`               | ✅      |
-| Usuario inyectado en request | ✅      |
-| Logout forzado por 401       | ✅      |
-
-📌 **El backend controla completamente la sesión**
-📌 El frontend **no replica lógica crítica**
+- **Node.js 18**
+- **NestJS**
+- **TypeScript**
+- **Prisma ORM**
+- **PostgreSQL**
+- **JWT (JSON Web Token)**
+- **Guards + Roles**
+- Arquitectura modular por dominio
 
 ---
 
-## 👤 2. Roles y Permisos
+## 🧠 Principios Arquitectónicos
 
-### Roles definidos
+- Backend como **árbitro absoluto del dominio**
+- Controllers sin lógica de negocio
+- Reglas **exclusivamente en services**
+- Persistencia gobernada por Prisma
+- Historial **append-only**
+- Sin eliminaciones físicas
+- Sin mutaciones implícitas
 
-| Rol           | Capacidades                                           |
-| ------------- | ----------------------------------------------------- |
-| **ADMIN**     | Control total, auditoría, aprobación de eliminaciones |
-| **INGENIERO** | Gestión global de tickets, métricas                   |
-| **TECNICO**   | Gestión de tickets propios                            |
-
-### Implementación técnica
-
-| Componente                  | Estado |
-| --------------------------- | ------ |
-| Enum `UserRole`             | ✅      |
-| Decorador `@Roles()`        | ✅      |
-| `RolesGuard`                | ✅      |
-| Validación fina en Services | ✅      |
-
-📌 **Guards = acceso**
-📌 **Services = reglas de negocio**
+📌 El frontend **consume contratos**, no lógica.
 
 ---
 
-## 🎫 3. Tickets — Core del Sistema
+## 🔐 Seguridad
 
-### Funcionalidades implementadas
+### Autenticación
 
-| Funcionalidad                      | Estado |
-| ---------------------------------- | ------ |
-| Crear ticket                       | ✅      |
-| Código autogenerado (`TT-000001`)  | ✅      |
-| Asignación automática de creador   | ✅      |
-| Ver tickets propios (`scope=mine`) | ✅      |
-| Ver tickets globales (`scope=all`) | ✅      |
-| Ver detalle                        | ✅      |
-| Editar ticket                      | ✅      |
-| Cambiar estado                     | ✅      |
-| Cerrar ticket                      | ✅      |
+- JWT firmado y validado en backend
+- Payload mínimo (`sub`, `role`)
+- Expiración configurable
+- Validación de usuario activo en cada request
 
-🟢 **Core completo y listo para producción**
+### Autorización por Roles
 
----
+Roles definidos en v2.0.0:
 
-## 🔍 4. Filtros y Búsqueda
+| Rol        | Descripción |
+|-----------|-------------|
+| **ADMIN** | Control total del sistema |
+| **TECNICO** | Operación diaria de tickets |
+| **INGENIERO** | Análisis técnico y gestión avanzada |
 
-| Filtro                | Estado |
-| --------------------- | ------ |
-| Fecha (`from` / `to`) | ✅      |
-| Impacto               | ✅      |
-| Estado                | ✅      |
-| Búsqueda textual      | ✅      |
+📌 La autorización se valida:
+- En guards (acceso)
+- En services (regla de dominio)
 
 ---
 
-## 🧹 5. Eliminación Controlada (Soft Delete)
+## 🎫 Dominio de Tickets
 
-### Flujo oficial
+### Ticket como Aggregate Root
 
-1. Usuario solicita eliminación
-2. `deleteRequested = true`
-3. ADMIN aprueba o rechaza
-4. Si aprueba:
+El `Ticket` es el **aggregate root** del dominio de incidencias.
 
-   * `deletedAt`
-   * `deletedBy`
-   * `status = CANCELLED`
-5. Se registra historial
+Responsabilidades:
+- Validar su propio ciclo de vida
+- Bloquear transiciones ilegales
+- Emitir eventos obligatorios
+- Mantener consistencia histórica
 
-| Elemento                | Estado |
-| ----------------------- | ------ |
-| Soft delete             | ✅      |
-| Solicitud               | ✅      |
-| Aprobación ADMIN        | ✅      |
-| Rechazo ADMIN           | ✅      |
-| Ocultamiento automático | ✅      |
+### Estados válidos (congelados)
 
-📌 **Nunca se elimina físicamente un ticket desde la API**
-
----
-
-## 📜 6. Auditoría / Historial
-
-| Funcionalidad                 | Estado |
-| ----------------------------- | ------ |
-| Modelo `TicketHistory`        | ✅      |
-| Registro de acciones críticas | ✅      |
-| Endpoint de historial         | ✅      |
-| Auditoría completa            | ✅      |
-
-Disponible para **ADMIN**.
-
----
-
-## 🧠 7. Reglas de Negocio Críticas
-
-| Regla                            | Implementación |
-| -------------------------------- | -------------- |
-| Técnico elimina solo sus tickets | Service        |
-| Ingeniero elimina cualquiera     | Service        |
-| Admin control total              | Global         |
-| No hard delete                   | Global         |
-| Estados válidos                  | Enum + DTO     |
-
-🟢 **Reglas aplicadas donde corresponde**
-
----
-
-## 👥 8. Clientes (Modelo Mínimo Definitivo)
-
-### Decisión técnica clave (Sprint 3)
-
-Se incorporó un **modelo Cliente mínimo persistente**, sin CRUD administrativo.
-
-### Modelo `Client`
-
-```prisma
-model Client {
-  /// RFC es el identificador único del cliente
-  rfc String @id
-  
-  companyName  String
-  businessName String?
-  location     String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  // Relaciones
-  tickets Ticket[]
-}
 ```
 
-### Relación con Ticket (NO destructiva)
+OPEN → RESOLVED → CLOSED
+OPEN → CANCELLED
+RESOLVED → CANCELLED
 
-```prisma
-clientRfc String?
-client    Client? @relation(fields: [clientRfc], references: [rfc])
 ```
 
-✔️ No rompe tickets existentes
-✔️ RFC como identificador único
-✔️ Preparado para crecimiento futuro
+❌ No existen:
+- Estados intermedios
+- Reaperturas
+- Eliminaciones
+- Mutaciones finales
 
 ---
 
-## 🔄 9. Flujo Cliente al Crear Ticket
+## 📜 Auditoría — TicketHistory
 
-* Si el RFC existe → reutiliza cliente
-* Si no existe → lo crea automáticamente
-* El frontend **no decide**
+- Registro **obligatorio** por evento
+- Append-only
+- Inmutable
+- Ordenado cronológicamente
+- Metadata versionada (`v2`)
 
-DTO extendido (compatible):
+Si el historial **no puede escribirse**, la operación **falla completa**.
 
-```ts
-client?: {
-  rfc: string;
-  companyName: string;
-  businessName?: string;
-  location?: string;
-};
-```
+📌 La auditoría es **fuente de verdad**, no la UI.
 
 ---
 
-## 📡 10. Contrato Backend ↔ Frontend
+## 🔌 Integración con LibreNMS
 
-### Endpoints principales
+### Rol real en v2.0.0
 
-#### Auth
+LibreNMS **NO crea tickets automáticamente**.
 
-* `POST /auth/login`
+Flujo real:
 
-#### Tickets
+1. LibreNMS genera una **alerta**
+2. El backend la registra como `LibreNmsAlert`
+3. El frontend muestra la alerta
+4. El **usuario humano decide**:
+   - Crear un ticket
+   - Marcar alerta como vista
+   - Marcar alerta como resuelta
 
-* `GET /tickets?scope=mine`
-* `GET /tickets?scope=all`
-* `GET /tickets/:id`
-* `POST /tickets`
-* `PATCH /tickets/:id`
-* `PATCH /tickets/:id/status`
-* `DELETE /tickets/:id`
+📌 Objetivo:
+> **Actuar antes de que el cliente real reporte la falla.**
 
-#### Clientes
-
-* `GET /clients/:rfc`
-
-📌 Endpoints **congelados** al cierre de Sprint 3
+LibreNMS es un **sistema de alerta temprana**, no un generador autónomo de incidencias.
 
 ---
 
-## 🌍 Variables de Entorno
+## 🗄️ Modelo de Datos (Prisma)
 
-```env
-DATABASE_URL=
-JWT_SECRET=
-JWT_EXPIRES_IN=8h
-PORT=3000
-```
+📌 **Modelo congelado en v2.0.0**
 
----
+Principios:
+- No soft delete
+- No cascadas destructivas
+- Entidades con responsabilidad clara
+- Enums tipados
+- Relaciones explícitas
 
-## 🛠️ Instalación y Ejecución
+Entidades core:
 
-```bash
-npm install
-npm run start:dev
-```
+- `User`
+- `Client`
+- `ServiceContract`
+- `Ticket`
+- `TicketHistory`
+- `LibreNmsAlert`
 
-Producción:
-
-```bash
-npm run build
-npm run start:prod
-```
+📌 **Si no existe en Prisma, no existe en el sistema.**
 
 ---
 
-## 🔒 Estado de Congelamiento (Sprint 3)
+## 📡 Endpoints
 
-✔️ Endpoints congelados
-✔️ Contratos congelados
-✔️ Modelo de datos definido
-❌ Edición de usuario → **Sprint Futuro**
+Los endpoints representan **acciones de dominio**, no CRUD genérico.
+
+Ejemplos:
+
+| Método | Endpoint |
+|------|----------|
+| POST | `/auth/login` |
+| GET | `/tickets` |
+| GET | `/tickets/:id` |
+| POST | `/tickets` |
+| PATCH | `/tickets/:id/status` |
+| GET | `/tickets/:id/history` |
+| GET | `/librenms/alerts` |
+
+📌 Contratos HTTP **congelados en v2.0.0**.
+
+---
+
+## ☁️ Estado de Despliegue
+
+Actualmente en **producción controlada en nube**:
+
+- Backend: Railway
+- Base de datos: PostgreSQL gestionado
+
+📌 Este entorno valida:
+- Dominio real
+- Seguridad
+- Auditoría
+- Integraciones
 
 ---
 
-## 📌 Decisión Técnica Final
+## 🏢 Preparación On-Prem
 
-El backend se declara:
+El backend v2.0.0 está listo para:
 
-* ✅ Funcional
-* ✅ Estable
-* ✅ Congelado
-* ✅ Listo para producción controlada
+- Despliegue en infraestructura local
+- Contenerización
+- Balanceo
+- Hardening de red
+- Escalamiento horizontal
+
+Sin cambios estructurales requeridos.
+
+---
+
+## 🧪 Estado del Backend
+
+| Área | Estado |
+|----|--------|
+| Dominio | ✅ Cerrado |
+| Seguridad | ✅ Activa |
+| Auditoría | ✅ Completa |
+| Integraciones | ✅ Estables |
+| Prisma | ✅ Congelado |
+| Contratos | ✅ Estables |
 
 ---
 
-## 🔜 Sprint 4 (Producción)
+## 🧭 Evolución Posterior (fuera de v2.0.0)
 
-* Deploy real
-* Variables seguras
-* Testing post-deploy
-* Monitoreo
-* Documentación final
-* Integración futura con sistema de monitoreo
+- Métricas y dashboards
+- Automatización controlada
+- Auditoría avanzada
+- Nuevas integraciones externas
 
----
-## 📄 1️⃣ Documentación de variables — BACKEND
-
-
-
-### 🔐 Variables de entorno — Backend
-
-| Variable       | Obligatoria | Descripción                                       |
-| -------------- | ----------- | ------------------------------------------------- |
-| `NODE_ENV`     | ✅           | Define el entorno (`development` / `production`)  |
-| `PORT`         | ❌           | Puerto de escucha del servidor (default 3000)     |
-| `JWT_SECRET`   | ✅           | Clave secreta para firmar JWT (larga y aleatoria) |
-| `JWT_EXPIRES`  | ✅           | Tiempo de expiración del token (ej. `7h`)         |
-| `DATABASE_URL` | ✅           | Cadena de conexión PostgreSQL                     |
-| `CORS_ORIGIN`  | ✅           | Dominio permitido para CORS                       |
-
-📌 **Notas profesionales**
-
-* Nunca subir `.env` reales
-* `JWT_SECRET` debe rotarse en producción real
-* `DATABASE_URL` jamás debe ser localhost en producción
+📌 Ninguna de estas afecta el core v2.0.0.
 
 ---
 
 ## 🏁 Conclusión
 
-Este backend **ya no es un prototipo**.
+El **Backend del Gestor de Tickets DATRA v2.0.0** es:
 
-Es un **sistema empresarial real**, diseñado para:
+- Estricto por diseño
+- Predecible
+- Auditable
+- Seguro
+- Preparado para operación real
 
-* crecer
-* integrarse
-* auditarse
-* mantenerse
-
-Sprint 3 queda **formalmente cerrado**.
-Sprint 4 inicia como **ingeniería de producción**.
+Este README documenta **el estado real del backend**, no una intención futura.
 
 ---
 
-## Deployment
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## 🔧 Instalación y Configuración del Backend
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### 1️⃣ Requisitos Previos
+
+* Node.js 18+
+* Prisma ORM** **v5.16.1**
+* PostgreSQL 14+
+* npm 9+
+
+---
+
+### 2️⃣ Instalación
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+cd gestor-tickets-datra
+npm install
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+---
 
-## Resources
+### 3️⃣ Configuración de Entorno
 
-Check out a few resources that may come in handy when working with NestJS:
+```bash
+cp .env.example .env
+```
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+Editar `.env`:
 
-## Support
+```env
+DATABASE_URL="postgresql://postgres:password@localhost:5432/gestor_tickets?schema=public"
+JWT_SECRET="SECRET_KEY"
+PORT=3000
+```
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+---
 
-## Stay in touch
+### 4️⃣ Prisma
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+```bash
+npx prisma generate
+npx prisma migrate dev
+```
 
-## License
+Opcional:
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+```bash
+npx prisma studio
+```
+
+---
+
+### 5️⃣ Ejecutar el Servidor
+
+```bash
+npm run start:dev
+```
+
+Servidor disponible en:
+
+```
+http://localhost:3000
+```
+
+Swagger (si está habilitado):
+
+```
+http://localhost:3000/api
+```
+
+---
+
+## 🛠 Scripts Disponibles
+
+```bash
+npm run start        # Producción
+npm run start:dev    # Desarrollo
+npm run build        # Compilar proyecto
+npm run test         # Tests unitarios
+npm run prisma:studio
+```
+
+---
+
+## 🔧 Instalación y Ejecución del Frontend
+
+### 1️⃣ Requisitos Previos
+
+* Node.js 18+
+* npm 9+
+* Backend operativo
+
+---
+
+
+### 2️⃣ Instalación
+
+```bash
+cd front-gestor-tickets
+npm install
+```
+
+---
+
+### 3️⃣ Configuración de Entorno
+
+```bash
+cp .env.example .env
+```
+
+Ejemplo:
+
+```env
+VITE_API_URL=http://localhost:3000
+```
+
+---
+
+### 4️⃣ Ejecución en Desarrollo
+
+```bash
+npm run dev
+```
+
+Frontend disponible en:
+
+```
+http://localhost:5173
+```
+
+---
+
+### 5️⃣ Build de Producción
+
+```bash
+npm run build
+```
+
+---
+
+Excelente, aquí hiciste justo lo correcto: **traer el Prisma real y confrontarlo con la documentación**.
+Ahora vamos a **alinear la sección de Diagrama Entidad–Relación al 100% con v2.0.0**, sin restos conceptuales de versiones anteriores.
+
+Abajo te dejo **la sección completa ya corregida**, lista para **reemplazar íntegramente** la que tienes ahora.
+👉 Está coherente con:
+
+* Prisma v2.0.0 (tal cual lo pegaste)
+* Dominio congelado
+* Sin soft delete ficticio
+* Sin estados inexistentes
+* Sin ClientType, sin eliminaciones, sin snapshots falsos
+* Con ServiceContract y LibreNmsAlert correctamente incorporados
+
+---
+
+## 📊 Diagrama Entidad–Relación (Base de Datos)
+
+La base de datos del **Gestor de Tickets DATRA v2.0.0** está diseñada para soportar operación real con **auditoría estricta**, **control de roles**, **dominio cerrado** y **trazabilidad completa**, sin eliminaciones físicas ni mutaciones implícitas.
+
+📌 El modelo refleja **exactamente** el esquema Prisma v2.0.0 congelado para producción.
+
+---
+
+## 🧱 Entidades del modelo
+
+El sistema se compone de **seis entidades principales**:
+
+* **User**
+* **Client**
+* **ServiceContract**
+* **Ticket**
+* **TicketHistory**
+* **LibreNmsAlert**
+
+Además, se utilizan **enums tipados** para estados, roles, impacto, eventos y catálogo de servicios.
+
+---
+
+### 👤 User
+
+Representa a los usuarios del sistema con control estricto por rol.
+
+**Roles soportados:**
+
+* ADMIN
+* TECNICO
+* INGENIERO
+
+**Responsabilidades dentro del dominio:**
+
+* Crear tickets
+* Cerrar tickets
+* Cancelar tickets
+* Ejecutar acciones auditables
+
+**Relaciones clave:**
+
+* Un usuario puede:
+
+  * Crear múltiples tickets
+  * Cerrar múltiples tickets
+  * Cancelar múltiples tickets
+* Un usuario puede generar **muchos eventos de auditoría** (`TicketHistory`)
+
+📌 No existe eliminación de usuarios; solo desactivación lógica (`active`, `deactivatedAt`).
+
+---
+
+### 🏢 Client
+
+Representa a los clientes de Datra, identificados de forma única por su **RFC**.
+
+**Responsabilidades:**
+
+* Agrupar contratos de servicio
+* Asociar tickets a un cliente real
+* Permitir trazabilidad histórica y filtros operativos
+
+**Relaciones clave:**
+
+* Un cliente puede tener **muchos contratos de servicio**
+* Un cliente puede tener **muchos tickets**
+
+📌 El RFC es la clave primaria y referencia estable en todo el sistema.
+
+---
+
+### 📄 ServiceContract
+
+Representa un **servicio contratado formalmente** por un cliente.
+
+**Características:**
+
+* Catálogo controlado (`ServiceContractName`)
+* Nivel de prioridad contractual
+* SLA definido en horas
+* Asociación directa a un cliente
+
+**Relaciones clave:**
+
+* Un cliente puede tener **muchos contratos**
+* Un contrato puede estar asociado a **muchos tickets**
+
+📌 El contrato define prioridad y SLA, no el ticket.
+
+---
+
+### 🎫 Ticket
+
+Entidad central del sistema. Representa un incidente o evento operativo.
+
+**Características principales:**
+
+* Código único (`code`)
+* Ciclo de vida cerrado:
+
+  ```
+  OPEN → RESOLVED → CLOSED
+  OPEN → CANCELLED
+  RESOLVED → CANCELLED
+  ```
+* Asociación obligatoria a:
+
+  * Cliente
+  * Contrato de servicio
+* Origen del ticket (`MANUAL`, `LIBRENMS`, `IMPORTED`)
+* Información estructurada de incidente, diagnóstico y cierre
+* Relación explícita con usuarios según acción
+
+📌 No existen:
+
+* Estados intermedios
+* Reaperturas
+* Eliminaciones
+* Soft delete
+
+---
+
+### 📜 TicketHistory
+
+Registro **append-only** de auditoría.
+
+**Propósito:**
+
+* Registrar **cada evento relevante** del ticket
+* Garantizar trazabilidad total
+* Actuar como fuente de verdad histórica
+
+Cada evento almacena:
+
+* Ticket afectado
+* Tipo de evento (`TicketEventType`)
+* Estado anterior y nuevo (si aplica)
+* Usuario que ejecutó la acción
+* Metadata opcional
+* Timestamp inmutable
+
+📌 Si no hay historial, la operación no es válida.
+
+---
+
+### 🚨 LibreNmsAlert
+
+Representa alertas provenientes del sistema de monitoreo **LibreNMS**.
+
+**Rol en el sistema:**
+
+* Almacenamiento de alertas externas
+* Visualización preventiva
+* Insumo para creación manual de tickets
+
+**Características:**
+
+* No crea tickets automáticamente
+* Puede marcarse como leída o resuelta
+* Conserva el payload original
+
+📌 LibreNMS actúa como **alerta temprana**, no como generador autónomo de incidencias.
+
+---
+
+## 🔐 Enums del sistema
+
+| Enum                  | Descripción                                           |
+| --------------------- | ----------------------------------------------------- |
+| `TicketStatus`        | Estado del ticket (OPEN, RESOLVED, CLOSED, CANCELLED) |
+| `UserRole`            | Rol del usuario (ADMIN, TECNICO, INGENIERO)           |
+| `ImpactLevel`         | Nivel de impacto (CRITICAL, HIGH, MEDIUM, LOW, INFO)  |
+| `TicketEventType`     | Tipo de evento auditado                               |
+| `TicketSource`        | Origen del ticket                                     |
+| `ServiceContractName` | Catálogo de servicios contratados                     |
+
+---
+
+## 🧩 Diagrama ER (Mermaid — Prisma v2.0.0)
+
+```mermaid
+erDiagram
+    USER {
+        int id PK
+        string name
+        string email
+        string password
+        enum role
+        boolean active
+        datetime deactivatedAt
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    CLIENT {
+        string rfc PK
+        string clientNumber
+        string companyName
+        string businessName
+        string location
+        boolean active
+        datetime deactivatedAt
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    SERVICECONTRACT {
+        int id PK
+        enum name
+        int priorityLevel
+        int slaHours
+        boolean active
+        datetime deactivatedAt
+        string clientRfc FK
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    TICKET {
+        int id PK
+        string code
+        enum status
+        enum source
+        datetime openedAt
+        datetime resolvedAt
+        datetime closedAt
+        datetime cancelledAt
+
+        string clientRfc FK
+        int serviceContractId FK
+
+        enum impactLevel
+        string problemDescription
+        string eventLocation
+
+        datetime createdAt
+    }
+
+    TICKETHISTORY {
+        int id PK
+        int ticketId FK
+        enum eventType
+        enum fromStatus
+        enum toStatus
+        int performedById FK
+        datetime createdAt
+    }
+
+    LIBRENMSALERT {
+        int id PK
+        string alertId
+        string alertName
+        string severity
+        string state
+        string deviceHost
+        string deviceIp
+        boolean read
+        boolean resolved
+        datetime detectedAt
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    USER ||--o{ TICKET : creates
+    USER ||--o{ TICKET : closes
+    USER ||--o{ TICKET : cancels
+    USER ||--o{ TICKETHISTORY : performs
+
+    CLIENT ||--o{ SERVICECONTRACT : has
+    CLIENT ||--o{ TICKET : owns
+
+    SERVICECONTRACT ||--o{ TICKET : applies
+
+    TICKET ||--o{ TICKETHISTORY : logs
+```
+
+---
+
+## 🔗 Relaciones y cardinalidades
+
+| Relación                    | Tipo | Descripción                 |
+| --------------------------- | ---- | --------------------------- |
+| User → Ticket (createdBy)   | 1:N  | Usuario que crea tickets    |
+| User → Ticket (closedBy)    | 1:N  | Usuario que cierra tickets  |
+| User → Ticket (cancelledBy) | 1:N  | Usuario que cancela tickets |
+| User → TicketHistory        | 1:N  | Eventos ejecutados          |
+| Client → ServiceContract    | 1:N  | Contratos por cliente       |
+| Client → Ticket             | 1:N  | Tickets por cliente         |
+| ServiceContract → Ticket    | 1:N  | Tickets bajo un contrato    |
+| Ticket → TicketHistory      | 1:N  | Auditoría completa          |
+
+---
+
+## 🧠 Decisiones de diseño (v2.0.0)
+
+* ✅ Dominio cerrado y predecible
+* ✅ Sin soft delete
+* ✅ Auditoría append-only
+* ✅ Contratos de servicio explícitos
+* ✅ Integración LibreNMS desacoplada
+* ✅ Enums tipados como barrera de errores
+* ✅ Modelo listo para operación on-prem
+
+---
+
+📌 **Modelo congelado — v2.0.0**
+📌 Cualquier cambio estructural pertenece a versiones futuras
+
+---

@@ -1,0 +1,88 @@
+.librenms-bell {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+/* ======================
+   BOTÓN
+====================== */
+.bell-button {
+  position: relative;
+  background: transparent;
+  border: none;
+  font-size: 1.25rem;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+}
+
+.bell-button .badge {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  background: #dc3545;
+  color: white;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  padding: 2px 6px;
+}
+
+/* ======================
+   PREVIEW (cerrado)
+====================== */
+.bell-preview {
+  margin-left: 0.5rem;
+  font-size: 0.85rem;
+  color: #c70707e3;
+  max-width: 280px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ======================
+   DROPDOWN
+====================== */
+.bell-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 0.5rem;
+  width: 360px;
+  max-height: 420px;
+  overflow-y: auto;
+
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  z-index: 1000;
+}
+
+/* ======================
+   ITEMS
+====================== */
+.bell-item {
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  border-bottom: 1px solid #eee;
+}
+
+.bell-item:hover {
+  background: #f5f7fa;
+}
+
+.bell-sub {
+  font-size: 0.75rem;
+  color: #666;
+  margin-top: 2px;
+}
+
+.bell-empty {
+  padding: 1rem;
+  text-align: center;
+  color: #777;
+}
+.bell-item-read {
+  opacity: 0.6;
+  color:rgba(211, 160, 5, 0.811)
+}

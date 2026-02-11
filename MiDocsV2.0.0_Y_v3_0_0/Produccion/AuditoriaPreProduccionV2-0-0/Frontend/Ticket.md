@@ -201,19 +201,7 @@ Campos como `problemDescription` dependen principalmente del backend.
 
 ---
 
-## 📊 ESTADO GLOBAL ACTUALIZADO
 
-| Módulo            | Estado |
-| ----------------- | ------ |
-| Auth / Session    | 🟡     |
-| Users             | 🟢     |
-| Clients           | 🟡     |
-| Service Contracts | 🟡     |
-| **Tickets**       | 🟡     |
-| TicketHistory     | ⏳      |
-| Dashboard         | ⏳      |
-| Import CSV        | 🔴     |
-| LibreNMS UI       | 🔴     |
 
 📌 **Frontend estable**
 📌 **Deploy pre-prod permitido**

@@ -1,249 +1,262 @@
-# 📄 Contrato Oficial de Integración
-
-## LibreNMS → Gestor de Tickets DATRA
-
-**Versión:** 1.0
-
-**Estado:** Activo / Producción controlada
-
-**Fecha:** Enero 2026
 
 ---
 
-## 1. Propósito del Documento
 
-Este documento define el **contrato técnico y de dominio** para la integración entre **LibreNMS** y el **Gestor de Tickets DATRA**.
+# Módulo LibreNMS — Integración de Alertas
 
-Su objetivo es permitir que el equipo responsable de LibreNMS implemente y pruebe la integración **sin necesidad de conocer la lógica interna del sistema de tickets**, garantizando:
+## Descripción general
 
-* Desacoplamiento
-* Idempotencia
-* Auditoría completa
-* Escalabilidad futura (SLA, contratos reales)
+El módulo **LibreNMS** permite integrar alertas provenientes de LibreNMS al sistema **Gestor de Tickets DATRA**, con el objetivo de:
 
-Este documento debe considerarse **fuente de verdad** para cualquier implementación LibreNMS → DATRA.
+- Mostrar alertas activas en tiempo real dentro del frontend
+- Permitir gestión manual por parte de los usuarios
+- Mantener independencia total del flujo de tickets
+- Garantizar trazabilidad y auditoría
 
----
-
-## 2. Filosofía de la Integración
-
-| Componente     | Rol                                    |
-| -------------- | -------------------------------------- |
-| LibreNMS       | **Sensor** (notifica hechos)           |
-| Backend DATRA  | **Cerebro** (decide, persiste, audita) |
-| Ticket         | **Entidad soberana**                   |
-| Usuario humano | **Autoridad final**                    |
-| Historial      | **Verdad única y auditable**           |
-
-LibreNMS **no crea tickets manuales**, **no cierra tickets**, **no gestiona estados**.
+⚠️ **Este módulo NO crea tickets automáticamente**  
+La creación de tickets es un flujo separado y ya cerrado.
 
 ---
 
-## 3. Seguridad
+## Objetivos funcionales
 
-### Autenticación
+✔ Recepción segura de alertas desde LibreNMS  
+✔ Persistencia idempotente  
+✔ Visualización no invasiva (campana de alertas)  
+✔ Gestión colaborativa (marcar como visto)  
+✔ Resolución manual controlada  
+✔ Auditoría completa (payload crudo)  
 
-Todos los endpoints requieren el header:
+---
+
+## Arquitectura del módulo
 
 ```
-x-librenms-token: <LIBRENMS_TOKEN>
-```
 
-* El token se valida mediante `LibreNmsGuard`
-* Si el token es inválido → `401 Unauthorized`
-* Ningún usuario humano puede acceder a estos endpoints
+LibreNMS
+│
+│  (HTTP POST + token)
+▼
+LibreNmsController
+│
+▼
+LibreNmsService
+│
+▼
+Prisma → libreNmsAlert
+│
+▼
+Frontend (Campana + Modal)
+
+```
 
 ---
 
-## 4. Endpoint: Alerta Activa
+## Seguridad
 
-### URL
+### Autenticación LibreNMS
+
+Las rutas de integración están protegidas mediante un **token estático** enviado en el header:
 
 ```
+
+x-librenms-token: <TOKEN>
+
+```
+
+Validado por:
+
+```
+
+LibreNmsGuard
+
+```
+
+> Estas rutas son `@Public()` respecto a JWT, pero **NO públicas** en términos reales.
+
+---
+
+## Backend — Endpoints
+
+### 1️⃣ Registrar alerta activa (FIRING)
+
+```
+
 POST /integrations/librenms/alert
+
 ```
 
-### Uso
+- Usado exclusivamente por LibreNMS
+- Solo persiste alertas con estado `firing`
+- Operación idempotente (upsert)
 
-Notifica al sistema que **una alerta está activa (firing)**.
-
-### Comportamiento esperado
-
-* El sistema crea un **ticket técnico automático**
-* La operación es **idempotente**
-* No se requiere confirmación posterior
+**Resultado:**  
+La alerta queda activa y visible en el frontend.
 
 ---
 
-### Payload esperado
-
-```json
-{
-  "alert_id": "string",
-  "alert_name": "string",
-  "alert_severity": "critical | high | medium | low | info",
-  "alert_state": "firing",
-  "device": {
-    "hostname": "string",
-    "ip": "string",
-    "location": "string (opcional)"
-  },
-  "service": {
-    "client_rfc": "string",
-    "service_contract_name": "string"
-  },
-  "timestamps": {
-    "detected_at": "ISO-8601"
-  },
-  "raw_payload": { }
-}
-```
-
----
-
-## 5. Reglas de Dominio (Backend)
-
-### 5.1 Idempotencia
-
-Un ticket se considera único por:
+### 2️⃣ Limpiar alerta (RECOVERED / CLEARED)
 
 ```
-code = NMS-{alert_id}
-source = LIBRENMS
-```
 
-Si el ticket ya existe:
-
-* Se ignora la petición
-* LibreNMS puede reenviar sin riesgo
-
----
-
-### 5.2 Cliente y Contrato (Estado Actual)
-
-Para la fase actual:
-
-* Se utiliza un **cliente técnico**:
-
-```
-clientRfc = "NMS"
-```
-
-* Se asigna un **contrato técnico activo** del cliente NMS
-* Este contrato:
-
-  * Es provisional
-  * No representa un SLA real
-  * No impacta clientes finales
-
-⚠️ LibreNMS **NO debe asumir** que el contrato represente una falla real del servicio.
-
----
-
-### 5.3 Creación del Ticket
-
-El backend crea un ticket con las siguientes características:
-
-| Campo       | Valor                   |
-| ----------- | ----------------------- |
-| status      | OPEN                    |
-| source      | LIBRENMS                |
-| createdById | null                    |
-| requestedBy | "LibreNMS"              |
-| impactLevel | Mapeado desde severidad |
-| openedAt    | detected_at             |
-
-El ticket:
-
-* No es manual
-* Sí es gestionable por usuarios humanos
-
----
-
-## 6. Historial y Auditoría
-
-Cada alerta activa genera un evento:
-
-```
-TicketEventType.IMPORTED_FROM_LIBRENMS
-```
-
-Metadata registrada:
-
-* Datos de alerta
-* Dispositivo
-* Severidad
-* Timestamp
-* Payload crudo
-
-Esto garantiza:
-
-* Trazabilidad
-* Evidencia
-* Debug
-* Auditoría completa
-
----
-
-## 7. Endpoint: Alerta Recuperada
-
-### URL
-
-```
 POST /integrations/librenms/alert/clear
+
 ```
 
-### Uso
-
-Notifica que una alerta dejó de estar activa.
-
-### Comportamiento esperado
-
-* El sistema **NO cierra el ticket**
-* **NO cambia el estado**
-* Solo registra historial `UPDATED`
-
-El cierre del ticket es **decisión humana**.
+- Marca la alerta como resuelta automáticamente
+- Uso exclusivo de LibreNMS
+- Solo auditoría, NO impacta tickets
 
 ---
 
-## 8. Backend → Frontend
+### 3️⃣ Obtener alertas activas (UI)
 
-El frontend:
+```
 
-* Consume tickets normalmente
-* Distingue tickets `source = LIBRENMS`
-* No conoce ni depende de LibreNMS
+GET /integrations/librenms/alerts/active
 
-Los usuarios pueden:
+```
 
-* Analizar
-* Documentar
-* Cambiar estado
-* Resolver
-* Cerrar
+- Devuelve solo alertas `resolved = false`
+- Ordenadas por fecha descendente
+- Usado por la campana de notificaciones
 
 ---
 
-## 9. Consideraciones Importantes para LibreNMS
+### 4️⃣ Actualizar alerta (UI)
 
-✔ Puede reenviar alertas sin riesgo
-✔ No debe asumir cierre automático
-✔ No debe inferir SLA
-✔ No depende de UI
-✔ Integración 100% backend
+```
 
----
+PATCH /integrations/librenms/alerts/:id
 
-## 10. Estado del Contrato
+```
 
-✔ Activo
-✔ Estable
-✔ Escalable
-✔ Preparado para contratos reales y SLA futuros
+Permite:
+
+- `read: true` → marcar como vista
+- `resolved: true` → resolver manualmente
 
 ---
 
-**Este documento define el contrato oficial de integración LibreNMS → DATRA.**
+## Modelo de datos (resumen)
 
-Cualquier cambio deberá versionarse y comunicarse a ambos equipos.
+Tabla: `libreNmsAlert`
+
+Campos clave:
+
+- `id` (PK, number)
+- `alertId` (string, id LibreNMS)
+- `alertName`
+- `severity`
+- `state`
+- `deviceHost`
+- `deviceIp`
+- `detectedAt`
+- `read` (boolean)
+- `resolved` (boolean)
+- `rawPayload` (JSON)
+
+---
+
+## Frontend — Comportamiento UI
+
+### Campana de alertas
+
+- Muestra el **contador total de alertas activas**
+- Muestra un **preview de la alerta más reciente**
+- Al hacer click:
+  - Se despliega un dropdown con todas las alertas activas
+  - No cubre la pantalla completa
+
+---
+
+### Lista de alertas
+
+- Todas las alertas activas
+- Alertas marcadas como vistas:
+  - Se muestran con menor opacidad
+- No se duplican alertas (idempotencia backend)
+
+---
+
+### Modal de detalle de alerta
+
+Al hacer click sobre una alerta:
+
+- Se abre un **modal overlay**
+- NO cambia de ruta
+- Acciones disponibles:
+  - **Marcar como visto**
+    - Solo marca `read: true`
+    - No cierra el modal
+  - **Resolver alerta**
+    - Marca `resolved: true`
+    - La alerta desaparece del UI
+- El modal solo se cierra con la ❌ superior
+
+---
+
+## Flujo funcional completo
+
+```
+
+LibreNMS detecta problema
+↓
+POST /alert (firing)
+↓
+Alerta visible en campana
+↓
+Usuario abre alerta
+↓
+PATCH read: true
+↓
+Otros usuarios ven que ya fue atendida
+↓
+Usuario resuelve alerta
+↓
+PATCH resolved: true
+↓
+Alerta desaparece
+
+```
+
+---
+
+## Decisiones de diseño clave
+
+- ❌ No auto-crear tickets
+- ❌ No navegación forzada
+- ❌ No resolver alertas automáticamente
+- ✔ Gestión humana explícita
+- ✔ UI no intrusiva
+- ✔ Multiusuario friendly
+- ✔ Preparado para SSE / WebSockets futuros
+
+---
+
+## Estado del módulo
+
+🟢 **MÓDULO CERRADO**
+
+- Backend completo
+- Frontend alineado
+- Integración validada
+- Sin deuda técnica conocida
+- Listo para producción
+
+---
+
+## Posibles extensiones futuras (fuera de alcance)
+
+- Historial completo de alertas
+- Correlación alerta → ticket
+- Métricas de SLA
+- WebSockets / SSE
+- Filtros avanzados por severidad
+
+---
+
+**Última actualización:** Integración LibreNMS cerrada  
+**Estado:** Producción ready  
+
+---

@@ -6,6 +6,7 @@ import {
   ACCESS_TOKEN_KEY,
   AUTH_USER_KEY,
 } from './auth.storage';
+import { registerLogoutHandler } from './auth.events';
 
 interface Props {
   children: ReactNode;
@@ -54,7 +55,6 @@ export function AuthProvider({ children }: Props) {
 
     const response = await loginRequest(email, password);
 
-
     localStorage.setItem(
       ACCESS_TOKEN_KEY,
       response.access_token,
@@ -80,6 +80,13 @@ export function AuthProvider({ children }: Props) {
     setToken(null);
     setStatus('unauthenticated');
   };
+
+  /* =============================
+     Registro de logout global
+  ============================== */
+  useEffect(() => {
+    registerLogoutHandler(logout);
+  }, []);
 
   return (
     <AuthContext.Provider

@@ -4,7 +4,8 @@ import { ServiceContractName } from '@prisma/client';
 
 export interface ParsedClientServiceRow {
   rowNumber: number;
-  data: ClientServiceRow;
+  data: ClientServiceRow | null;
+  error?: string;
 }
 
 interface RawClientServiceCsvRow {
@@ -25,6 +26,7 @@ export class ClientServiceCsvParser {
   /**
    * CSV → objetos tipados
    * ❌ NO valida dominio
+   * ❌ NUNCA lanza throw por fila
    */
   static parse(csvContent: string | Buffer): ParsedClientServiceRow[] {
     const records = parse(csvContent, {
@@ -36,110 +38,72 @@ export class ClientServiceCsvParser {
     const result: ParsedClientServiceRow[] = [];
 
     records.forEach((record, index) => {
-      const rowNumber = index + 2; // header + base 0
+      const rowNumber = index + 2;
 
       try {
         const row: ClientServiceRow = {
-          // =========================
           // CLIENT
-          // =========================
-          clientRfc: this.requiredString(record.clientRfc, 'clientRfc'),
-
-          clientNumber: this.requiredString(
-            record.clientNumber,
-            'clientNumber',
-          ),
-
+          clientRfc: this.requiredString(record.clientRfc),
+          clientNumber: this.requiredString(record.clientNumber),
           companyName: this.optionalString(record.companyName),
-
           businessName: this.optionalString(record.businessName),
-
           location: this.optionalString(record.location),
-
           clientActive: this.parseBoolean(record.clientActive, true),
 
-          // =========================
-          // SERVICE CONTRACT
-          // =========================
+          // SERVICE
           serviceName: this.requiredString(
             record.serviceName,
-            'serviceName',
           ) as ServiceContractName,
-
-          priorityLevel: this.parseInt(record.priorityLevel, 'priorityLevel'),
-
-          slaHours: this.parseInt(record.slaHours, 'slaHours'),
-
+          priorityLevel: this.parseInt(record.priorityLevel),
+          slaHours: this.parseInt(record.slaHours),
           serviceActive: this.parseBoolean(record.serviceActive, true),
         };
 
         result.push({ rowNumber, data: row });
-      } catch (error) {
-        if (error instanceof Error) {
-          throw new Error(`Row ${rowNumber}: ${error.message}`);
-        }
-        throw error;
+      } catch (e) {
+        result.push({
+          rowNumber,
+          data: null,
+          error: e instanceof Error ? e.message : 'INVALID_ROW',
+        });
       }
     });
 
     return result;
   }
 
-  // ======================================================
-  // HELPERS (STRICT + SAFE)
-  // ======================================================
+  // =========================
+  // HELPERS
+  // =========================
 
-  private static requiredString(value: unknown, field: string): string {
-    if (typeof value !== 'string') {
-      throw new Error(`Missing required field '${field}'`);
-    }
-
-    const trimmed = value.trim();
-    if (!trimmed) {
-      throw new Error(`Empty field '${field}'`);
-    }
-
-    return trimmed;
+  private static requiredString(value: unknown): string {
+    if (typeof value !== 'string') throw new Error('Required field missing');
+    const v = value.trim();
+    if (!v) throw new Error('Empty string');
+    return v;
   }
 
   private static optionalString(value: unknown): string | undefined {
-    if (typeof value !== 'string') {
-      return undefined;
-    }
-
-    const trimmed = value.trim();
-    return trimmed.length ? trimmed : undefined;
+    if (typeof value !== 'string') return undefined;
+    const v = value.trim();
+    return v || undefined;
   }
 
-  private static parseInt(value: unknown, field: string): number {
+  private static parseInt(value: unknown): number {
     const num = typeof value === 'number' ? value : Number(value);
-
-    if (!Number.isInteger(num)) {
-      throw new Error(`Field '${field}' must be an integer`);
-    }
-
+    if (!Number.isInteger(num)) throw new Error('Invalid integer');
     return num;
   }
 
-  private static parseBoolean(value: unknown, defaultValue: boolean): boolean {
-    if (value === undefined || value === null || value === '') {
-      return defaultValue;
-    }
-
-    if (typeof value === 'boolean') {
-      return value;
-    }
-
-    if (typeof value === 'number') {
-      return value === 1;
-    }
-
+  private static parseBoolean(value: unknown, def: boolean): boolean {
+    if (value === undefined || value === null || value === '') return def;
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'number') return value === 1;
     if (typeof value === 'string') {
-      const normalized = value.trim().toLowerCase();
-      if (normalized === 'true' || normalized === '1') return true;
-      if (normalized === 'false' || normalized === '0') return false;
+      const v = value.trim().toLowerCase();
+      if (v === 'true' || v === '1') return true;
+      if (v === 'false' || v === '0') return false;
     }
-
-    throw new Error(`Invalid boolean value '${typeof value}'`);
+    throw new Error('Invalid boolean');
   }
 }

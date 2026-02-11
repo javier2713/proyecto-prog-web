@@ -17,6 +17,7 @@ import ClientEdit from '@/pages/Clients/ClientEdit';
 import ContractCreate from '@/pages/ContractServices/ContractCreate';
 import ContractView from '@/pages/ContractServices/ContractView';
 import ContractEdit from '@/pages/ContractServices/ContractEdit';
+import AdminImportClientsPage from '@/pages/AdminImportClients/AminImportClients';
 
 import TicketsList from '@/pages/Tickets/TicketsList';
 import TicketView from '@/pages/Tickets/TicketView';
@@ -30,6 +31,7 @@ import RequireAuth from '@/auth/RequireAuth';
 import { RequireRole } from '@/auth/RequireRole';
 
 import { UserRole } from '@/types/enums';
+
 
 
 export default function AppRoutes() {
@@ -109,6 +111,15 @@ export default function AppRoutes() {
         element={
           <RequireRole allowedRoles={[UserRole.ADMIN]}>
             <ClientCreate />
+          </RequireRole>
+        }
+      />
+      {/* ADMIN - IMPORT CLIENTS */}
+      <Route
+        path="admin/import-clients"
+        element={
+          <RequireRole allowedRoles={[UserRole.ADMIN]}>
+            <AdminImportClientsPage />
           </RequireRole>
         }
       />

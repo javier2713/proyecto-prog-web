@@ -9,12 +9,18 @@ import type { HttpError } from '@/types/http-error.types';
 import {
   ACCESS_TOKEN_KEY,
 } from '@/auth/auth.storage';
+import { triggerGlobalLogout } from '@/auth/auth.events';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
 if (!API_URL) {
   throw new Error('VITE_API_URL no está definida en el entorno');
 }
+
+/* =============================
+   Protección contra loops de logout
+============================= */
+let isLoggingOut = false;
 
 /* =============================
    AXIOS INSTANCE
@@ -66,6 +72,12 @@ http.interceptors.response.use(
         normalizedError.code = 'UNAUTHORIZED';
         normalizedError.message =
           payload?.message ?? 'Sesión inválida o expirada';
+
+        // 🔐 HARDENING FINAL: logout automático
+        if (!isLoggingOut) {
+          isLoggingOut = true;
+          triggerGlobalLogout();
+        }
         break;
 
       case 403:

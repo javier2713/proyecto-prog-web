@@ -1,8 +1,31 @@
 /* ==========================
-   CONTENEDOR PRINCIPAL
+   HEADER
 ========================== */
 
-.clients-list {
-  background: transparent;
-  padding: 0;
+.clients-header-icon {
+  height: 50px;
+  width: auto;
+}
+
+.clients-header-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 1rem;
+}
+
+.clients-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* ==========================
+   TABLE
+========================== */
+
+.client-row {
+  cursor: pointer;
+}
+
+.client-row:hover {
+  background-color: rgba(0, 0, 0, 0.03);
 }

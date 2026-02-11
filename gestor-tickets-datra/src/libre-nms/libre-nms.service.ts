@@ -1,138 +1,124 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 import { LibreNmsCreateTicketDto } from './dto/librenms-create-ticket.dto';
 import { LibreNmsAlertClearDto } from './dto/librenms-alert-clear.dto';
 
-import { TicketEventType, TicketSource, TicketStatus } from '@prisma/client';
-
-import { RecordHistoryEventHelper } from '../tickethistory/helpers/record-history-event.helper';
-import { LibreNmsHistoryMetadata } from './types/librenms-history.metadata';
-
-import { mapLibreNmsSeverityToImpactLevel } from './helpers/map-librenms-severity.helpe';
+import { LIBRENMS_ALERT_STATES } from './constants/librenms.constants';
 
 @Injectable()
 export class LibreNmsService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly recordHistory: RecordHistoryEventHelper,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
+  // ======================================================
+  // ALERTA ACTIVA (FIRING) — LibreNMS
+  // ======================================================
   async registerAlert(dto: LibreNmsCreateTicketDto): Promise<void> {
     const {
       alert_id,
       alert_name,
       alert_severity,
+      alert_state,
       device,
       timestamps,
       raw_payload,
     } = dto;
 
-    await this.prisma.$transaction(async (tx) => {
-      // 1️⃣ Idempotencia
-      const existing = await tx.ticket.findFirst({
-        where: {
-          code: `NMS-${alert_id}`,
-          source: TicketSource.LIBRENMS,
-        },
-        select: { id: true },
-      });
+    const state = alert_state?.toLowerCase();
 
-      if (existing) return;
+    if (state !== LIBRENMS_ALERT_STATES.FIRING) {
+      return;
+    }
 
-      // 2️⃣ Resolver contrato técnico NMS
-      const serviceContract = await tx.serviceContract.findFirst({
-        where: {
-          clientRfc: 'NMS',
-          active: true,
-        },
-        select: { id: true },
-      });
+    const rawPayload: Prisma.InputJsonValue | undefined = raw_payload
+      ? (raw_payload as Prisma.InputJsonValue)
+      : undefined;
 
-      if (!serviceContract) {
-        throw new Error('NMS service contract not configured');
-      }
+    await this.prisma.libreNmsAlert.upsert({
+      where: { alertId: alert_id },
+      create: {
+        alertId: alert_id,
+        alertName: alert_name,
+        severity: alert_severity,
+        state,
 
-      // 3️⃣ Crear Ticket ALERTA
-      const ticket = await tx.ticket.create({
-        data: {
-          code: `NMS-${alert_id}`,
-          status: TicketStatus.OPEN,
-          source: TicketSource.LIBRENMS,
+        deviceHost: device.hostname,
+        deviceIp: device.ip,
 
-          clientRfc: 'NMS',
-          serviceContractId: serviceContract.id,
+        detectedAt: new Date(timestamps.detected_at),
+        rawPayload,
 
-          createdById: null,
-          requestedBy: 'LibreNMS',
+        read: false,
+        resolved: false,
+      },
+      update: {
+        alertName: alert_name,
+        severity: alert_severity,
+        state,
 
-          impactLevel: mapLibreNmsSeverityToImpactLevel(alert_severity),
-          problemDescription: alert_name,
-          eventLocation: device.location,
-          estimatedStart: new Date(timestamps.detected_at),
+        deviceHost: device.hostname,
+        deviceIp: device.ip,
 
-          initialFindings: `Alerta automática en ${device.hostname} (${device.ip})`,
-          openedAt: new Date(timestamps.detected_at),
-        },
-      });
-
-      // 4️⃣ Historial
-      await this.recordHistory.record({
-        ticketId: ticket.id,
-        eventType: TicketEventType.IMPORTED_FROM_LIBRENMS,
-        fromStatus: null,
-        toStatus: TicketStatus.OPEN,
-        performedById: null,
-        metadata: new LibreNmsHistoryMetadata({
-          alert_id,
-          alert_name,
-          alert_severity,
-          device: {
-            hostname: device.hostname,
-            ip: device.ip,
-            location: device.location,
-          },
-          timestamps: {
-            detected_at: timestamps.detected_at,
-          },
-          raw_payload,
-        }),
-      });
+        detectedAt: new Date(timestamps.detected_at),
+        rawPayload,
+      },
     });
   }
 
-  async alertClear(dto: LibreNmsAlertClearDto): Promise<void> {
-    const { alert_id, alert_name, timestamps, raw_payload } = dto;
-
-    const ticket = await this.prisma.ticket.findFirst({
+  // ======================================================
+  // ALERTAS ACTIVAS (UI)
+  // ======================================================
+  async getActiveAlerts() {
+    return this.prisma.libreNmsAlert.findMany({
       where: {
-        code: `NMS-${alert_id}`,
-        source: TicketSource.LIBRENMS,
+        resolved: false,
       },
-      select: { id: true, status: true },
+      orderBy: {
+        detectedAt: 'desc',
+      },
     });
+  }
 
-    if (!ticket) return;
+  // ======================================================
+  // ACTUALIZAR ALERTA (UI)
+  // ======================================================
+  async updateAlert(
+    id: string,
+    data: { read?: boolean; resolved?: boolean },
+  ): Promise<void> {
+    const alertId = Number(id);
 
-    await this.recordHistory.record({
-      ticketId: ticket.id,
-      eventType: TicketEventType.UPDATED,
-      fromStatus: ticket.status,
-      toStatus: ticket.status,
-      performedById: null,
-      metadata: new LibreNmsHistoryMetadata({
-        alert_id,
-        alert_name,
-        alert_severity: 'cleared',
-        device: {
-          hostname: 'unknown',
-          ip: 'unknown',
-        },
-        timestamps: {
-          detected_at: timestamps.cleared_at,
-        },
-        raw_payload,
-      }),
+    if (Number.isNaN(alertId)) {
+      throw new Error('Invalid LibreNMS alert id');
+    }
+
+    await this.prisma.libreNmsAlert.update({
+      where: { id: alertId },
+      data,
+    });
+  }
+
+  // ======================================================
+  // ALERTA RECUPERADA / CLEARED — LibreNMS
+  // ======================================================
+  async alertClear(dto: LibreNmsAlertClearDto): Promise<void> {
+    const { alert_id, alert_state, raw_payload } = dto;
+
+    const rawPayload: Prisma.InputJsonValue | undefined = raw_payload
+      ? (raw_payload as Prisma.InputJsonValue)
+      : undefined;
+
+    await this.prisma.libreNmsAlert.updateMany({
+      where: {
+        alertId: alert_id,
+        resolved: false,
+      },
+      data: {
+        state: alert_state?.toLowerCase() ?? LIBRENMS_ALERT_STATES.RECOVERED,
+        resolved: true,
+        rawPayload,
+      },
     });
   }
 }
