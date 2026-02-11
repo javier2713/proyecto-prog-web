@@ -166,3 +166,40 @@
   margin-bottom: 15px;
   background-color: #f8f9fa;
 }
+/* ==========================
+   INDICADOR LIBRENMS
+========================== */
+
+.librenms-indicator {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.librenms-badge {
+  display: inline-block;
+  background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+  color: white;
+  font-size: 0.7rem;
+  font-weight: bold;
+  padding: 2px 8px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 4px rgba(255, 107, 107, 0.3);
+  animation: librenms-pulse 2s ease-in-out infinite;
+}
+
+@keyframes librenms-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+
+.librenms-badge::before {
+  content: '⚡';
+  margin-right: 2px;
+}
