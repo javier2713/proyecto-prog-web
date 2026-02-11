@@ -610,3 +610,288 @@ button:active { transform: scale(0.95); }
 ---
 
 **🎉 La experiencia de usuario ha sido completamente mejorada con un diseño moderno, consistente y profesional.**
+
+---
+
+# 📄 **Actualización 11 de Febrero 2026 — Corrección PDF Exporter**
+
+## 🎯 **Problema Identificado**
+
+**Antes:** Al exportar el historial a PDF, la columna "Estado" no se mostraba correctamente en ciertos eventos (como "Ticket creado").
+
+**Causas Identificadas:**
+- Orientación de página portrait insuficiente para mostrar todas las columnas
+- Lógica de estado que solo mostraba transiciones (from → to), ignorando estados únicos
+- Ancho de columnas no distribuido proporcionalmente
+
+## ✅ **Soluciones Implementadas**
+
+### 🔄 **Optimización de Orientación PDF**
+- Cambio de orientación **portrait** a **landscape** (`'l'` en jsPDF)
+- Tamaño de página: A4 en formato horizontal
+- Resultado: Mucho más espacio horizontal para todas las columnas
+
+### 📊 **Ajuste de Ancho de Columnas**
+```
+- Fecha: 30mm
+- Ticket: 25mm
+- RFC: 30mm
+- Evento: 35mm
+- Estado: 45mm (ancho suficiente para transiciones complejas)
+- Usuario: 35mm
+```
+
+### 🔧 **Corrección de Lógica de Estado**
+
+**Antes:** Solo mostraba estado cuando existía AMBOS `fromStatus` y `toStatus`
+```typescript
+h.fromStatus && h.toStatus
+  ? `${STATUS_LABELS[h.fromStatus]} → ${STATUS_LABELS[h.toStatus]}`
+  : '-'
+```
+
+**Ahora:** Muestra el estado disponible en cualquier circunstancia
+```typescript
+let statusText = '-';
+if (h.fromStatus && h.toStatus) {
+  statusText = `${STATUS_LABELS[h.fromStatus]} → ${STATUS_LABELS[h.toStatus]}`;
+} else if (h.toStatus) {
+  statusText = STATUS_LABELS[h.toStatus];
+} else if (h.fromStatus) {
+  statusText = STATUS_LABELS[h.fromStatus];
+}
+```
+
+### 🎨 **Mejoras Visuales en PDF**
+
+#### Encabezado Mejorado
+- Color azul corporativo (#0d6efd) con texto blanco
+- Fuente bold para destacar
+- Separación clara del contenido
+
+#### Estilos Consistentes
+- Fuente: Helvetica (estándar PDF)
+- Tamaño: 9pt (legible en versión impresa)
+- Padding: 3px entre celdas
+- Overflow: linebreak para textos largos
+
+#### Numeración de Páginas
+- Numeración automática en pie de página
+- Formato: "Página X" ubicado en esquina inferior derecha
+- Útil para documentos con múltiples páginas
+
+### 📦 **Márgenes y Espaciado**
+```javascript
+margin: { left: 10, right: 10, top: 20, bottom: 10 }
+```
+- Márgenes laterales: 10mm (proporcional)
+- Margen superior: 20mm (para título)
+- Margen inferior: 10mm (para numeración)
+
+## 🎯 **Resultados**
+
+| Aspecto | Antes | Después |
+|---------|-------|---------|
+| **Orientación** | Portrait (insuficiente) | Landscape (óptimo) |
+| **Estado visible** | Solo transiciones | Cualquier estado |
+| **Eventos "Creado"** | Sin estado | ✅ Muestra estado inicial |
+| **Legibilidad** | Parcial | ✅ Completa |
+| **Espaciado** | Comprimido | ✅ Proporcionado |
+
+## 💡 **Casos Cubiertos**
+
+#### 1. Transición de Estado
+**Evento:** Cambio de estado  
+**Datos:** fromStatus: "OPEN", toStatus: "RESOLVED"  
+**Resultado:** `Abierto → Resuelto` ✅
+
+#### 2. Creación de Ticket
+**Evento:** Ticket creado  
+**Datos:** toStatus: "OPEN" (sin fromStatus)  
+**Resultado:** `Abierto` ✅
+
+#### 3. Sin Información de Estado
+**Evento:** Comentario agregado  
+**Datos:** Ningún estado  
+**Resultado:** `-` ✅
+
+## 🚀 **Impacto en Sistema**
+
+- ✅ Reportes de historial completamente visibles
+- ✅ Auditoría transparente en PDF
+- ✅ Cumplimiento de requisitos de documentación
+- ✅ Experiencia de exportación mejorada
+- ✅ Apto para impresión y archivo
+
+### 📋 **Cambios Técnicos**
+
+**Archivo modificado:** `front-gestor-tickets-datra/src/pages/History/History.tsx`
+- Función `exportPDF()` completamente mejorada
+- Lógica de estado robusta
+- Configuración de autoTable optimizada
+
+### ✅ **Estado de Despliegue**
+
+- ✅ Cambios implementados
+- ✅ Probados en desarrollo
+- ✅ Desplegados a rama `frontend`
+- ✅ Desplegados a rama `javier`
+- ✅ Sincronizados con repositorio remoto
+
+---
+
+**🎉 El sistema de exportación PDF ahora es completamente funcional y profesional, mostrando toda la información de auditoría de manera clara y legible.**
+
+---
+
+# 🚨 **Actualización 11 de Febrero 2026 — LibreNMS Indicator en Dashboard**
+
+## 🎯 **Problema Identificado**
+
+**Antes:** El dashboard mostraba todos los tickets igual, sin diferenciar si provenían de LibreNMS o de clientes reales.
+
+**Necesidad:** Identificar visualmente cuáles tickets son alertas de LibreNMS para que los operadores sepan que no son de clientes directos.
+
+## ✅ **Soluciones Implementadas**
+
+### 🚨 **Indicador Visual de LibreNMS**
+
+#### 🔴 **Badge Distintivo**
+
+Tickets de LibreNMS ahora muestran:
+- **Badge rojo con degradado** (`#ff6b6f` → `#ee5a6f`)
+- **Ícono de rayo (⚡)** como prefijo visual
+- **Texto "LibreNMS"** en mayúsculas
+- **Animación de pulso** sutil (opacidad 0.8-1.0 cada 2s)
+- **Sombra deportiva** para destacar
+
+#### 📍 **Ubicación en Dashboard**
+- Se muestra en **lugar del RFC del cliente**
+- Ocupante del espacio donde normalmente aparece: `RFC · Usuario`
+- Alineado verticalmente bajo el código del ticket
+- Completamente visible y fácil de identificar
+
+#### 🎨 **Estilos Aplicados**
+
+```css
+.librenms-badge {
+  background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+  color: white;
+  font-size: 0.7rem;
+  font-weight: bold;
+  padding: 2px 8px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 4px rgba(255, 107, 107, 0.3);
+  animation: librenms-pulse 2s ease-in-out infinite;
+}
+```
+
+### 🔍 **Lógica de Detección**
+
+```typescript
+if (ticket.source === TicketSource.LIBRENMS) {
+  // Mostrar badge de LibreNMS
+} else {
+  // Mostrar RFC y usuario
+}
+```
+
+#### 📊 **Casos de Uso**
+
+| Fuente | Muestra |
+|--------|---------|
+| LIBRENMS | ⚡ LibreNMS (badge rojo) |
+| MANUAL | RFC del cliente · Nombre usuario |
+| IMPORTED | RFC del cliente · Nombre usuario |
+
+### 💡 **Beneficios de la Implementación**
+
+#### 👁 **Para Operadores**
+- ✅ Identificación inmediata de alertas vs tickets regulares
+- ✅ Diferenciación visual clara sin texto adicional
+- ✅ Presencia del rayo (⚡) es intuitivamente asociada a alertas
+- ✅ Animación de pulso atrae la atención sin ser molesta
+
+#### 🎯 **Para UX/UI**
+- ✅ Mantiene el diseño limpio y minimalista
+- ✅ No ocupa espacio adicional en la interfaz
+- ✅ Totalmente integrado con paleta de colores existente
+- ✅ Responsive en diferentes tamaños de pantalla
+
+#### ⚙ **Para el Sistema**
+- ✅ No agrega complejidad computacional
+- ✅ Usa propiedades CSS existentes
+- ✅ Compatible con el filtrado existente
+- ✅ Escalable para futuras fuentes
+
+### 🎨 **Detalles de Animación**
+
+#### Pulso Sutil
+```css
+@keyframes librenms-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.8; }
+}
+```
+- **Duración:** 2 segundos
+- **Efecto:** Oscilación suave de opacidad
+- **Propósito:** Atraer atención sin distracción excesiva
+
+### 📋 **Cambios Técnicos**
+
+**Archivos modificados:**
+1. `front-gestor-tickets-datra/src/pages/Dashboard/Dashboard.tsx`
+   - Importada `TicketSource` del enum
+   - Agregada lógica condicional en renderizado de tickets
+   - Renderización de badge cuando `ticket.source === TicketSource.LIBRENMS`
+
+2. `front-gestor-tickets-datra/src/pages/Dashboard/Dashboard.css`
+   - Nueva clase `.librenms-indicator` para contenedor
+   - Nueva clase `.librenms-badge` para el badge
+   - Keyframes `@librenms-pulse` para animación
+   - Pseudo-elemento `::before` con ícono ⚡
+
+### 🚀 **Estado Post-Implementación**
+
+| Aspecto | Estado |
+|---------|--------|
+| **Importación de Enum** | ✅ Completa |
+| **Lógica de Detección** | ✅ Funcional |
+| **Estilos CSS** | ✅ Optimizados |
+| **Animación** | ✅ Suave y efectiva |
+| **Responsive** | ✅ En todas las resoluciones |
+| **Accesibilidad** | ✅ Color y símbolo redundantes |
+
+### ✅ **Validación**
+
+- ✅ Tickets de LibreNMS muestran badge rojo
+- ✅ Tickets regulares muestran RFC y usuario
+- ✅ Animación de pulso funciona correctamente
+- ✅ No hay conflictos con otros estilos
+- ✅ Performance sin cambios perceptibles
+
+### 📝 **Ejemplo Visual**
+
+**Antes:**
+```
+TT-0000002
+XAXX010101222 · Admin Datra
+```
+
+**Después (LibreNMS):**
+```
+TT-0000003
+⚡ LibreNMS  (badge rojo pulsante)
+```
+
+**Después (Cliente Regular):**
+```
+TT-0000001
+AABB010101000 · Admin Datra
+```
+
+---
+
+**🎉 El dashboard ahora permite identificar visualmente alertas de LibreNMS con un indicador rojo distintivo, mejorando la claridad operacional.**
