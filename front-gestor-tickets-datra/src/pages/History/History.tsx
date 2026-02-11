@@ -204,22 +204,58 @@ export default function History() {
   };
 
   const exportPDF = () => {
-    const doc = new jsPDF();
+    const doc = new jsPDF('l', 'mm', 'a4');
     doc.text('Historial & Auditoría de Tickets', 14, 16);
 
     autoTable(doc, {
       startY: 22,
       head: [['Fecha', 'Ticket', 'RFC', 'Evento', 'Estado', 'Usuario']],
-      body: history.map(h => [
-        formatDate(h.createdAt),
-        h.ticketCode ?? h.ticketId,
-        h.clientRfc ?? '-',
-        EVENT_LABELS[h.eventType] || h.eventType,
-        h.fromStatus && h.toStatus
-          ? `${STATUS_LABELS[h.fromStatus]} → ${STATUS_LABELS[h.toStatus]}`
-          : '-',
-        h.performedBy?.name ?? '-',
-      ]),
+      body: history.map(h => {
+        let statusText = '-';
+        if (h.fromStatus && h.toStatus) {
+          statusText = `${STATUS_LABELS[h.fromStatus]} → ${STATUS_LABELS[h.toStatus]}`;
+        } else if (h.toStatus) {
+          statusText = STATUS_LABELS[h.toStatus];
+        } else if (h.fromStatus) {
+          statusText = STATUS_LABELS[h.fromStatus];
+        }
+        
+        return [
+          formatDate(h.createdAt),
+          h.ticketCode ?? h.ticketId,
+          h.clientRfc ?? '-',
+          EVENT_LABELS[h.eventType] || h.eventType,
+          statusText,
+          h.performedBy?.name ?? '-',
+        ];
+      }),
+      columnStyles: {
+        0: { cellWidth: 30 },
+        1: { cellWidth: 25 },
+        2: { cellWidth: 30 },
+        3: { cellWidth: 35 },
+        4: { cellWidth: 45 },
+        5: { cellWidth: 35 },
+      },
+      margin: { left: 10, right: 10, top: 20, bottom: 10 },
+      didDrawPage: (data) => {
+        const pageSize = doc.internal.pageSize;
+        const pageHeight = pageSize.getHeight();
+        const pageWidth = pageSize.getWidth();
+        doc.setFontSize(10);
+        doc.text(`Página ${data.pageNumber}`, pageWidth - 20, pageHeight - 10);
+      },
+      styles: {
+        font: 'helvetica',
+        fontSize: 9,
+        cellPadding: 3,
+        overflow: 'linebreak',
+      },
+      headStyles: {
+        fillColor: [13, 110, 253],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+      },
     });
 
     doc.save('ticket-history.pdf');
