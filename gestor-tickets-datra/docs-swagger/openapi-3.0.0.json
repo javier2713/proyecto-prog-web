@@ -1,0 +1,1384 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Gestor de Tickets Datra API",
+    "description": "Sistema Empresarial de Gestión de Incidentes para Operaciones de Telecomunicaciones | OpenAPI 3.0.0 | Documentación Oficial",
+    "version": "2.0.0",
+    "contact": {
+      "name": "Tech Support",
+      "email": "tech-support@datra.com",
+      "url": "https://datra.com"
+    },
+    "license": {
+      "name": "Privado - Datra",
+      "url": "https://datra.com/legal"
+    }
+  },
+  "servers": [
+    {"url": "http://localhost:3000", "description": "Desarrollo Local"},
+    {"url": "https://api-staging.railway.app", "description": "Staging"},
+    {"url": "https://api.datra.local", "description": "Producción On-Premise"}
+  ],
+  "security": [{"bearerAuth": []}],
+  "tags": [
+    {"name": "Auth", "description": "Autenticación y sesiones JWT"},
+    {"name": "Users", "description": "Gestión de usuarios"},
+    {"name": "Clients", "description": "Gestión de clientes"},
+    {"name": "Service Contracts", "description": "Contratos de servicio"},
+    {"name": "Tickets", "description": "Gestión de incidentes"},
+    {"name": "Ticket History", "description": "Auditoría e historial"},
+    {"name": "Admin Import", "description": "Importación CSV"},
+    {"name": "LibreNMS", "description": "Integración con monitoreo"}
+  ],
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Iniciar sesión",
+        "description": "Autentica usuario y retorna JWT. Endpoint público (sin autenticación requerida).",
+        "operationId": "authLogin",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/LoginRequest"},
+              "example": {
+                "email": "admin@datra.com",
+                "password": "securePass123"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login exitoso",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_LoginResponse"},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "message": "Login successful",
+                    "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                    "expires_in": "24h",
+                    "user": {
+                      "id": 1,
+                      "name": "Admin User",
+                      "email": "admin@datra.com",
+                      "role": "ADMIN"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "400": {"$ref": "#/components/responses/ValidationError"}
+        }
+      }
+    },
+    "/users": {
+      "post": {
+        "tags": ["Users"],
+        "summary": "Crear usuario",
+        "description": "Crea un nuevo usuario. Solo ADMIN.",
+        "operationId": "usersCreate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/CreateUserRequest"},
+              "example": {
+                "name": "Miguel García",
+                "email": "miguel@datra.com",
+                "password": "securePass123",
+                "role": "INGENIERO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Usuario creado",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_User"},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": 2,
+                    "name": "Miguel García",
+                    "email": "miguel@datra.com",
+                    "role": "INGENIERO",
+                    "active": true
+                  }
+                }
+              }
+            }
+          },
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/ValidationError"}
+        }
+      },
+      "get": {
+        "tags": ["Users"],
+        "summary": "Listar usuarios",
+        "description": "Retorna lista de todos los usuarios. Requiere JWT.",
+        "operationId": "usersList",
+        "parameters": [
+          {"name": "skip", "in": "query", "schema": {"type": "integer", "default": 0}},
+          {"name": "take", "in": "query", "schema": {"type": "integer", "default": 10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de usuarios",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_UserArray"},
+                "example": {
+                  "success": true,
+                  "data": [
+                    {
+                      "id": 1,
+                      "name": "Admin User",
+                      "email": "admin@datra.com",
+                      "role": "ADMIN",
+                      "active": true
+                    },
+                    {
+                      "id": 2,
+                      "name": "Miguel García",
+                      "email": "miguel@datra.com",
+                      "role": "INGENIERO",
+                      "active": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"}
+        }
+      }
+    },
+    "/users/me": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "Obtener mi perfil",
+        "description": "Retorna datos del usuario autenticado.",
+        "operationId": "usersGetMe",
+        "responses": {
+          "200": {
+            "description": "Perfil del usuario",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_User"},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": 1,
+                    "name": "Admin User",
+                    "email": "admin@datra.com",
+                    "role": "ADMIN",
+                    "active": true
+                  }
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"}
+        }
+      },
+      "patch": {
+        "tags": ["Users"],
+        "summary": "Actualizar mi perfil",
+        "description": "Actualiza nombre y/o contraseña del usuario.",
+        "operationId": "usersUpdateMe",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/UpdateSelfUserRequest"},
+              "example": {
+                "name": "Admin Updated",
+                "password": "newPassword123"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Perfil actualizado",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_User"},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": 1,
+                    "name": "Admin Updated",
+                    "email": "admin@datra.com",
+                    "role": "ADMIN",
+                    "active": true
+                  }
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"}
+        }
+      }
+    },
+    "/users/{id}": {
+      "get": {
+        "tags": ["Users"],
+        "summary": "Obtener usuario por ID",
+        "operationId": "usersGetById",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "responses": {
+          "200": {"description": "Usuario encontrado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_User"}}}},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      },
+      "patch": {
+        "tags": ["Users"],
+        "summary": "Actualizar usuario",
+        "description": "Solo ADMIN. Puede cambiar nombre, email, rol y estado.",
+        "operationId": "usersUpdate",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/AdminUpdateUserRequest"},
+              "example": {
+                "name": "User Updated",
+                "email": "updated@datra.com",
+                "role": "TECNICO",
+                "active": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Usuario actualizado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_User"}}}},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/clients": {
+      "post": {
+        "tags": ["Clients"],
+        "summary": "Crear cliente",
+        "description": "Solo ADMIN. RFC debe ser único (12-13 caracteres).",
+        "operationId": "clientsCreate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/CreateClientRequest"},
+              "example": {
+                "rfc": "ABC123456789",
+                "clientNumber": "CLI-001",
+                "companyName": "Empresa XYZ SA de CV",
+                "businessName": "XYZ Servicios",
+                "location": "Ciudad de México"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Cliente creado",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_Client"},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "rfc": "ABC123456789",
+                    "clientNumber": "CLI-001",
+                    "companyName": "Empresa XYZ SA de CV",
+                    "businessName": "XYZ Servicios",
+                    "location": "Ciudad de México",
+                    "active": true
+                  }
+                }
+              }
+            }
+          },
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      },
+      "get": {
+        "tags": ["Clients"],
+        "summary": "Listar clientes activos",
+        "operationId": "clientsListAll",
+        "responses": {
+          "200": {
+            "description": "Lista de clientes",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_ClientArray"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clients/search": {
+      "get": {
+        "tags": ["Clients"],
+        "summary": "Buscar clientes",
+        "operationId": "clientsSearch",
+        "parameters": [
+          {"name": "query", "in": "query", "required": true, "schema": {"type": "string"}},
+          {"name": "skip", "in": "query", "schema": {"type": "integer", "default": 0}},
+          {"name": "take", "in": "query", "schema": {"type": "integer", "default": 10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultados de búsqueda",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_ClientArray"},
+                "example": {
+                  "success": true,
+                  "data": [
+                    {
+                      "rfc": "ABC123456789",
+                      "clientNumber": "CLI-001",
+                      "companyName": "Empresa XYZ",
+                      "businessName": "XYZ Servicios",
+                      "location": "CDMX",
+                      "active": true
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clients/{rfc}": {
+      "get": {
+        "tags": ["Clients"],
+        "summary": "Obtener cliente por RFC",
+        "operationId": "clientsGetByRfc",
+        "parameters": [
+          {"name": "rfc", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "Cliente encontrado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_Client"}}}},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      },
+      "patch": {
+        "tags": ["Clients"],
+        "summary": "Actualizar cliente",
+        "operationId": "clientsUpdate",
+        "parameters": [
+          {"name": "rfc", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/UpdateClientRequest"},
+              "example": {
+                "companyName": "Empresa Actualizada",
+                "location": "Guadalajara"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Cliente actualizado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_Client"}}}}
+        }
+      }
+    },
+    "/clients/{rfc}/deactivate": {
+      "patch": {
+        "tags": ["Clients"],
+        "summary": "Desactivar cliente",
+        "operationId": "clientsDeactivate",
+        "parameters": [
+          {"name": "rfc", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "Cliente desactivado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_Client"}}}}
+        }
+      }
+    },
+    "/clients/{rfc}/activate": {
+      "patch": {
+        "tags": ["Clients"],
+        "summary": "Activar cliente",
+        "operationId": "clientsActivate",
+        "parameters": [
+          {"name": "rfc", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "Cliente activado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_Client"}}}}
+        }
+      }
+    },
+    "/service-contracts": {
+      "post": {
+        "tags": ["Service Contracts"],
+        "summary": "Crear contrato de servicio",
+        "operationId": "contractsCreate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/CreateServiceContractRequest"},
+              "example": {
+                "clientRfc": "ABC123456789",
+                "name": "GOLD",
+                "priorityLevel": 1,
+                "slaHours": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Contrato creado",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_ServiceContract"},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": 1,
+                    "name": "GOLD",
+                    "priorityLevel": 1,
+                    "slaHours": 1,
+                    "active": true,
+                    "clientRfc": "ABC123456789"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": ["Service Contracts"],
+        "summary": "Listar todos los contratos",
+        "operationId": "contractsList",
+        "responses": {
+          "200": {
+            "description": "Lista de contratos",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_ServiceContractArray"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/service-contracts/client/{rfc}": {
+      "get": {
+        "tags": ["Service Contracts"],
+        "summary": "Listar contratos por cliente",
+        "operationId": "contractsByClient",
+        "parameters": [
+          {"name": "rfc", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Contratos del cliente",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_ServiceContractArray"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/service-contracts/{id}": {
+      "get": {
+        "tags": ["Service Contracts"],
+        "summary": "Obtener contrato por ID",
+        "operationId": "contractsGetById",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "responses": {
+          "200": {"description": "Contrato encontrado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_ServiceContract"}}}}
+        }
+      },
+      "patch": {
+        "tags": ["Service Contracts"],
+        "summary": "Actualizar contrato",
+        "operationId": "contractsUpdate",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/UpdateServiceContractRequest"},
+              "example": {
+                "priorityLevel": 2,
+                "slaHours": 4
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Contrato actualizado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_ServiceContract"}}}}
+        }
+      }
+    },
+    "/service-contracts/{id}/deactivate": {
+      "patch": {
+        "tags": ["Service Contracts"],
+        "summary": "Desactivar contrato",
+        "operationId": "contractsDeactivate",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "responses": {
+          "200": {"description": "Contrato desactivado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_ServiceContract"}}}}
+        }
+      }
+    },
+    "/service-contracts/{id}/activate": {
+      "patch": {
+        "tags": ["Service Contracts"],
+        "summary": "Activar contrato",
+        "operationId": "contractsActivate",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "responses": {
+          "200": {"description": "Contrato activado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_ServiceContract"}}}}
+        }
+      }
+    },
+    "/tickets": {
+      "post": {
+        "tags": ["Tickets"],
+        "summary": "Crear ticket",
+        "description": "Crea un nuevo incidente. Estado inicial: OPEN.",
+        "operationId": "ticketsCreate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/CreateTicketRequest"},
+              "example": {
+                "clientRfc": "ABC123456789",
+                "serviceContractId": 1,
+                "requestedBy": "Juan Pérez",
+                "contactInfo": "juan@empresa.com",
+                "impactLevel": "HIGH",
+                "description": "Servicio de internet caído",
+                "initialFindings": "Problema en router principal"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Ticket creado",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_Ticket"},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "id": 1,
+                    "ticketNumber": "TKT-20260212-001",
+                    "clientRfc": "ABC123456789",
+                    "status": "OPEN",
+                    "impactLevel": "HIGH",
+                    "description": "Servicio de internet caído",
+                    "createdAt": "2026-02-12T02:30:00Z",
+                    "updatedAt": "2026-02-12T02:30:00Z"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": ["Tickets"],
+        "summary": "Listar tickets",
+        "description": "Lista todos los tickets. Parámetro 'scope' para filtrar.",
+        "operationId": "ticketsList",
+        "parameters": [
+          {"name": "scope", "in": "query", "schema": {"type": "string", "enum": ["all", "mine"], "default": "mine"}},
+          {"name": "status", "in": "query", "schema": {"type": "string", "enum": ["OPEN", "RESOLVED", "CLOSED", "CANCELLED"]}},
+          {"name": "skip", "in": "query", "schema": {"type": "integer", "default": 0}},
+          {"name": "take", "in": "query", "schema": {"type": "integer", "default": 10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de tickets",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_TicketArray"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tickets/{id}": {
+      "get": {
+        "tags": ["Tickets"],
+        "summary": "Obtener ticket por ID",
+        "operationId": "ticketsGetById",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "responses": {
+          "200": {"description": "Ticket encontrado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_Ticket"}}}},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      },
+      "patch": {
+        "tags": ["Tickets"],
+        "summary": "Actualizar ticket",
+        "description": "Actualiza información del ticket. No cambia estado.",
+        "operationId": "ticketsUpdate",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/UpdateTicketRequest"},
+              "example": {
+                "actionsTaken": "Reinició router, testeo en progreso",
+                "additionalNotes": "Servicio recuperado al 80%"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Ticket actualizado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_Ticket"}}}}
+        }
+      }
+    },
+    "/tickets/{id}/resolve": {
+      "patch": {
+        "tags": ["Tickets"],
+        "summary": "Resolver ticket",
+        "description": "Transición OPEN → RESOLVED. Requiere 'actionsTaken'.",
+        "operationId": "ticketsResolve",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actionsTaken": {"type": "string", "example": "Reemplacé modulo de switch defectuoso, servicio 100% operacional"}
+                },
+                "required": ["actionsTaken"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Ticket resuelto", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_Ticket"}}}},
+          "422": {"$ref": "#/components/responses/InvalidState"}
+        }
+      }
+    },
+    "/tickets/{id}/close": {
+      "patch": {
+        "tags": ["Tickets"],
+        "summary": "Cerrar ticket",
+        "description": "Transición RESOLVED → CLOSED. Requiere 'serviceStatus'.",
+        "operationId": "ticketsClose",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "serviceStatus": {"type": "string", "example": "Servicio en operación normal, cliente confirmó satisfacción"}
+                },
+                "required": ["serviceStatus"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "Ticket cerrado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_Ticket"}}}},
+          "422": {"$ref": "#/components/responses/InvalidState"}
+        }
+      }
+    },
+    "/tickets/{id}/cancel": {
+      "patch": {
+        "tags": ["Tickets"],
+        "summary": "Cancelar ticket",
+        "description": "Solo desde estado OPEN. Transición OPEN → CANCELLED.",
+        "operationId": "ticketsCancel",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "responses": {
+          "200": {"description": "Ticket cancelado", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_Ticket"}}}},
+          "422": {"$ref": "#/components/responses/InvalidState"}
+        }
+      }
+    },
+    "/tickets/{ticketId}/history": {
+      "get": {
+        "tags": ["Ticket History"],
+        "summary": "Historial de ticket",
+        "description": "Auditoría APPEND-ONLY de todos los cambios.",
+        "operationId": "ticketHistoryGetByTicket",
+        "parameters": [
+          {"name": "ticketId", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Historial del ticket",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_HistoryArray"},
+                "example": {
+                  "success": true,
+                  "data": [
+                    {
+                      "id": 1,
+                      "ticketId": 1,
+                      "eventType": "CREATED",
+                      "fromStatus": null,
+                      "toStatus": "OPEN",
+                      "performedBy": "Admin User",
+                      "metadata": {
+                        "version": "v2",
+                        "requestedBy": "Juan Pérez",
+                        "initialFindings": "Problema en router"
+                      },
+                      "createdAt": "2026-02-12T02:30:00Z"
+                    },
+                    {
+                      "id": 2,
+                      "ticketId": 1,
+                      "eventType": "RESOLVED",
+                      "fromStatus": "OPEN",
+                      "toStatus": "RESOLVED",
+                      "performedBy": "Technician",
+                      "metadata": {
+                        "version": "v2",
+                        "actionsTaken": "Reemplacé módulo defectuoso"
+                      },
+                      "createdAt": "2026-02-12T04:15:00Z"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ticket-history": {
+      "get": {
+        "tags": ["Ticket History"],
+        "summary": "Auditoría global",
+        "description": "Historial de todo el sistema (todos los tickets).",
+        "operationId": "ticketHistoryGlobal",
+        "parameters": [
+          {"name": "skip", "in": "query", "schema": {"type": "integer", "default": 0}},
+          {"name": "take", "in": "query", "schema": {"type": "integer", "default": 50}}
+        ],
+        "responses": {
+          "200": {"description": "Auditoría global", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiResponse_HistoryArray"}}}}
+        }
+      }
+    },
+    "/admin/import-clients": {
+      "post": {
+        "tags": ["Admin Import"],
+        "summary": "Importar clientes desde CSV",
+        "description": "Solo ADMIN. Tolerante a fallos: procesa filas válidas.",
+        "operationId": "adminImportClients",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {"type": "string", "format": "binary", "description": "Archivo CSV"}
+                },
+                "required": ["file"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Importación procesada",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_ImportResult"},
+                "example": {
+                  "success": true,
+                  "data": {
+                    "clientsUpserted": 5,
+                    "serviceContractsUpserted": 8
+                  }
+                }
+              }
+            }
+          },
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/integrations/librenms/alert": {
+      "post": {
+        "tags": ["LibreNMS"],
+        "summary": "Registrar alerta (LibreNMS → Sistema)",
+        "description": "Endpoint para que LibreNMS envíe alertas. Autenticación: x-librenms-token.",
+        "operationId": "librenmsAlertRegister",
+        "security": [{"x-librenms-token": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/LibreNmsAlertRequest"},
+              "example": {
+                "alert_id": "alert-12345",
+                "alert_name": "High CPU Usage",
+                "severity": "high",
+                "state": "firing",
+                "timestamp": "2026-02-12T02:30:00Z",
+                "device": {
+                  "hostname": "router-01.ccma"
+                },
+                "service": {
+                  "name": "Internet Service",
+                  "serviceType": "ISP"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Alerta aceptada para procesar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {"type": "boolean"},
+                    "data": {"type": "object"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/integrations/librenms/alerts/active": {
+      "get": {
+        "tags": ["LibreNMS"],
+        "summary": "Alertas activas de LibreNMS",
+        "description": "Retorna alertas activas del sistema (requiere JWT).",
+        "operationId": "librenmsAlertsActive",
+        "responses": {
+          "200": {
+            "description": "Lista de alertas activas",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ApiResponse_AlertArray"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/integrations/librenms/alerts/{id}": {
+      "patch": {
+        "tags": ["LibreNMS"],
+        "summary": "Actualizar alerta",
+        "description": "Marcar como leída/resuelta (UI).",
+        "operationId": "librenmsAlertUpdate",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "read": {"type": "boolean"},
+                  "resolved": {"type": "boolean"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {"description": "Alerta actualizada"}
+        }
+      }
+    },
+    "/integrations/librenms/alert/clear": {
+      "post": {
+        "tags": ["LibreNMS"],
+        "summary": "Notificar resolución de alerta",
+        "description": "LibreNMS notifica que la alerta fue resuelta.",
+        "operationId": "librenmsAlertClear",
+        "security": [{"x-librenms-token": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/LibreNmsAlertClearRequest"},
+              "example": {
+                "alert_id": "alert-12345",
+                "alert_name": "High CPU Usage",
+                "device": {
+                  "hostname": "router-01.ccma"
+                },
+                "cleared_at": "2026-02-12T06:00:00Z"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {"description": "Cierre aceptado"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "JWT token obtenido en /auth/login. Válido por 24 horas."
+      },
+      "x-librenms-token": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-librenms-token",
+        "description": "Token compartido para integración LibreNMS (backend-to-backend)"
+      }
+    },
+    "schemas": {
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "email": {"type": "string", "format": "email"},
+          "password": {"type": "string", "minLength": 6}
+        },
+        "required": ["email", "password"]
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "message": {"type": "string"},
+          "access_token": {"type": "string"},
+          "expires_in": {"type": "string"},
+          "user": {"$ref": "#/components/schemas/User"}
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "name": {"type": "string"},
+          "email": {"type": "string", "format": "email"},
+          "role": {"type": "string", "enum": ["ADMIN", "INGENIERO", "TECNICO"]},
+          "active": {"type": "boolean"}
+        }
+      },
+      "CreateUserRequest": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string"},
+          "email": {"type": "string", "format": "email"},
+          "password": {"type": "string", "minLength": 6},
+          "role": {"type": "string", "enum": ["ADMIN", "INGENIERO", "TECNICO"]}
+        },
+        "required": ["name", "email", "password"]
+      },
+      "AdminUpdateUserRequest": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string"},
+          "email": {"type": "string", "format": "email"},
+          "role": {"type": "string", "enum": ["ADMIN", "INGENIERO", "TECNICO"]},
+          "active": {"type": "boolean"}
+        }
+      },
+      "UpdateSelfUserRequest": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string"},
+          "password": {"type": "string", "minLength": 6}
+        }
+      },
+      "Client": {
+        "type": "object",
+        "properties": {
+          "rfc": {"type": "string", "minLength": 12, "maxLength": 13},
+          "clientNumber": {"type": "string"},
+          "companyName": {"type": "string"},
+          "businessName": {"type": "string"},
+          "location": {"type": "string"},
+          "active": {"type": "boolean"}
+        }
+      },
+      "CreateClientRequest": {
+        "type": "object",
+        "properties": {
+          "rfc": {"type": "string", "minLength": 12, "maxLength": 13},
+          "clientNumber": {"type": "string"},
+          "companyName": {"type": "string"},
+          "businessName": {"type": "string"},
+          "location": {"type": "string"}
+        },
+        "required": ["rfc", "clientNumber"]
+      },
+      "UpdateClientRequest": {
+        "type": "object",
+        "properties": {
+          "companyName": {"type": "string"},
+          "businessName": {"type": "string"},
+          "location": {"type": "string"}
+        }
+      },
+      "ServiceContract": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "name": {"type": "string", "enum": ["GOLD", "SILVER", "BRONZE"]},
+          "priorityLevel": {"type": "integer"},
+          "slaHours": {"type": "integer"},
+          "active": {"type": "boolean"},
+          "clientRfc": {"type": "string"}
+        }
+      },
+      "CreateServiceContractRequest": {
+        "type": "object",
+        "properties": {
+          "clientRfc": {"type": "string"},
+          "name": {"type": "string", "enum": ["GOLD", "SILVER", "BRONZE"]},
+          "priorityLevel": {"type": "integer", "minimum": 1},
+          "slaHours": {"type": "integer", "minimum": 1}
+        },
+        "required": ["clientRfc", "name", "priorityLevel", "slaHours"]
+      },
+      "UpdateServiceContractRequest": {
+        "type": "object",
+        "properties": {
+          "priorityLevel": {"type": "integer", "minimum": 1},
+          "slaHours": {"type": "integer", "minimum": 1}
+        }
+      },
+      "Ticket": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "ticketNumber": {"type": "string"},
+          "clientRfc": {"type": "string"},
+          "status": {"type": "string", "enum": ["OPEN", "RESOLVED", "CLOSED", "CANCELLED"]},
+          "impactLevel": {"type": "string", "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]},
+          "description": {"type": "string"},
+          "createdAt": {"type": "string", "format": "date-time"},
+          "updatedAt": {"type": "string", "format": "date-time"}
+        }
+      },
+      "CreateTicketRequest": {
+        "type": "object",
+        "properties": {
+          "clientRfc": {"type": "string"},
+          "serviceContractId": {"type": "integer"},
+          "requestedBy": {"type": "string"},
+          "contactInfo": {"type": "string"},
+          "impactLevel": {"type": "string", "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]},
+          "description": {"type": "string"},
+          "initialFindings": {"type": "string"}
+        },
+        "required": ["clientRfc", "serviceContractId", "impactLevel", "description"]
+      },
+      "UpdateTicketRequest": {
+        "type": "object",
+        "properties": {
+          "actionsTaken": {"type": "string"},
+          "additionalNotes": {"type": "string"}
+        }
+      },
+      "TicketHistory": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "ticketId": {"type": "integer"},
+          "eventType": {"type": "string", "enum": ["CREATED", "UPDATED", "RESOLVED", "CLOSED", "CANCELLED"]},
+          "fromStatus": {"type": "string"},
+          "toStatus": {"type": "string"},
+          "performedBy": {"type": "string"},
+          "metadata": {"type": "object"},
+          "createdAt": {"type": "string", "format": "date-time"}
+        }
+      },
+      "ImportResult": {
+        "type": "object",
+        "properties": {
+          "clientsUpserted": {"type": "integer"},
+          "serviceContractsUpserted": {"type": "integer"}
+        }
+      },
+      "LibreNmsAlert": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "alertId": {"type": "string"},
+          "alertName": {"type": "string"},
+          "severity": {"type": "string"},
+          "hostname": {"type": "string"},
+          "read": {"type": "boolean"},
+          "resolved": {"type": "boolean"},
+          "createdAt": {"type": "string", "format": "date-time"}
+        }
+      },
+      "LibreNmsAlertRequest": {
+        "type": "object",
+        "properties": {
+          "alert_id": {"type": "string"},
+          "alert_name": {"type": "string"},
+          "severity": {"type": "string"},
+          "state": {"type": "string"},
+          "timestamp": {"type": "string"},
+          "device": {"type": "object"},
+          "service": {"type": "object"}
+        }
+      },
+      "LibreNmsAlertClearRequest": {
+        "type": "object",
+        "properties": {
+          "alert_id": {"type": "string"},
+          "alert_name": {"type": "string"},
+          "device": {"type": "object"},
+          "cleared_at": {"type": "string"}
+        }
+      },
+      "ApiResponse_LoginResponse": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "data": {"$ref": "#/components/schemas/LoginResponse"}
+        }
+      },
+      "ApiResponse_User": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "data": {"$ref": "#/components/schemas/User"}
+        }
+      },
+      "ApiResponse_UserArray": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "data": {"type": "array", "items": {"$ref": "#/components/schemas/User"}}
+        }
+      },
+      "ApiResponse_Client": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "data": {"$ref": "#/components/schemas/Client"}
+        }
+      },
+      "ApiResponse_ClientArray": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "data": {"type": "array", "items": {"$ref": "#/components/schemas/Client"}}
+        }
+      },
+      "ApiResponse_ServiceContract": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "data": {"$ref": "#/components/schemas/ServiceContract"}
+        }
+      },
+      "ApiResponse_ServiceContractArray": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "data": {"type": "array", "items": {"$ref": "#/components/schemas/ServiceContract"}}
+        }
+      },
+      "ApiResponse_Ticket": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "data": {"$ref": "#/components/schemas/Ticket"}
+        }
+      },
+      "ApiResponse_TicketArray": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "data": {"type": "array", "items": {"$ref": "#/components/schemas/Ticket"}}
+        }
+      },
+      "ApiResponse_HistoryArray": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "data": {"type": "array", "items": {"$ref": "#/components/schemas/TicketHistory"}}
+        }
+      },
+      "ApiResponse_AlertArray": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "data": {"type": "array", "items": {"$ref": "#/components/schemas/LibreNmsAlert"}}
+        }
+      },
+      "ApiResponse_ImportResult": {
+        "type": "object",
+        "properties": {
+          "success": {"type": "boolean"},
+          "data": {"$ref": "#/components/schemas/ImportResult"}
+        }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Token JWT inválido o expirado",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean", "example": false},
+                "error": {
+                  "type": "object",
+                  "properties": {
+                    "code": {"type": "string", "example": "UNAUTHORIZED"},
+                    "message": {"type": "string", "example": "Invalid or expired token"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Permisos insuficientes",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean", "example": false},
+                "error": {
+                  "type": "object",
+                  "properties": {
+                    "code": {"type": "string", "example": "FORBIDDEN"},
+                    "message": {"type": "string", "example": "Only ADMIN users can perform this action"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Recurso no encontrado",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean", "example": false},
+                "error": {
+                  "type": "object",
+                  "properties": {
+                    "code": {"type": "string", "example": "NOT_FOUND"},
+                    "message": {"type": "string", "example": "Resource not found"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ValidationError": {
+        "description": "Validación de entrada fallida",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean", "example": false},
+                "error": {
+                  "type": "object",
+                  "properties": {
+                    "code": {"type": "string", "example": "VALIDATION_ERROR"},
+                    "message": {"type": "string", "example": "Invalid input"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "InvalidState": {
+        "description": "Transición de estado no permitida",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean", "example": false},
+                "error": {
+                  "type": "object",
+                  "properties": {
+                    "code": {"type": "string", "example": "INVALID_STATE"},
+                    "message": {"type": "string", "example": "Cannot resolve ticket in CLOSED state"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
