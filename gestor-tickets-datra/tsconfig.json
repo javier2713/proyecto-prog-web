@@ -23,5 +23,6 @@
     "strictBindCallApply": false,
     "typeRoots": ["./node_modules/@types", "./src/types"],
     "noFallthroughCasesInSwitch": false,
-  }
+  },
+  "include": ["src/**/*.ts", "scripts/**/*.ts"]
 }

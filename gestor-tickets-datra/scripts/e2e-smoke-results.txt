@@ -1,0 +1,71 @@
+================= TEST COMPLETO API GESTOR DE TICKETS DATRA =================
+Fecha: 12/02/2026 04:23:29
+URL Base: http://localhost:3000
+Total Endpoints: 38
+
+PASO 1: AUTENTICACION PRINCIPAL
+
+[OK] Token principal obtenido (Sesion 1)
+
+PASO 2: TESTE DE 38 ENDPOINTS
+
+[INFO] Creando usuario de prueba temporal...
+[OK] [1/38] POST /auth/login -> 200
+[OK] [2/38] POST /users -> 201
+[OK] [3/38] GET /users -> 200
+[OK] [4/38] GET /users/me -> 200
+[OK] [5/38] GET /users/:id -> 200
+[OK] [6/38] PATCH /users/:id -> 200
+[OK] [7/38] PATCH /users/me -> 200
+[OK] [8/38] POST /clients -> 201
+[OK] [9/38] GET /clients/all -> 200
+[OK] [10/38] GET /clients/search -> 200
+[OK] [11/38] GET /clients/:rfc -> 200
+[OK] [12/38] PATCH /clients/:rfc -> 200
+[OK] [13/38] PATCH /clients/:rfc/deactivate -> 200
+[OK] [14/38] PATCH /clients/:rfc/activate -> 200
+[OK] [15/38] POST /service-contracts -> 201
+[OK] [16/38] GET /service-contracts -> 200
+[OK] [17/38] GET /service-contracts/client/:rfc -> 200
+[OK] [18/38] GET /service-contracts/:id -> 200
+[OK] [19/38] PATCH /service-contracts/:id -> 200
+[OK] [20/38] PATCH /service-contracts/:id/deactivate -> 200
+[OK] [21/38] PATCH /service-contracts/:id/activate -> 200
+[OK] [22/38] POST /tickets -> 201
+[OK] [23/38] GET /tickets -> 200
+[OK] [24/38] GET /tickets/:id -> 200
+[OK] [25/38] PATCH /tickets/:id -> 200
+[OK] [26/38] PATCH /tickets/:id/resolve -> 200
+[OK] [27/38] PATCH /tickets/:id/close -> 200
+[OK] [28/38] GET /tickets/:id/history -> 200
+[OK] [29/38] POST /tickets -> 201
+[OK] [30/38] PATCH /tickets/:id/cancel -> 200
+[OK] [31/38] GET /ticket-history -> 200
+[OK] [32/38] POST /admin/import-clients -> 201
+[OK] [33/38] POST /integrations/librenms/alert -> 202
+[OK] [34/38] GET /integrations/librenms/alerts/active -> 200
+[OK] [35/38] PATCH /integrations/librenms/alerts/:id -> 204
+[OK] [36/38] POST /integrations/librenms/alert/clear -> 202
+[OK] [37/38] CORS preflight /tickets -> 204
+[OK] [38/38] GET frontend preview -> 200
+
+================= RESULTADOS FINALES =================
+Total Endpoints: 38/38
+Exitosos: 38
+Fallidos: 0
+Porcentaje: 100%
+Duracion: 0.47s
+Fecha: 12/02/2026 04:23:30
+
+ESTADO: API LISTA PARA PRODUCCION
+[OK] API operando a 100% de eficiencia
+[OK] Todos los modulos criticos funcionando correctamente
+[OK] Autenticacion JWT validada en cada endpoint
+[OK] Auditoria capturando cambios correctamente
+
+RECOMENDACION: La API esta completamente funcional y lista para
+despliegue en ambiente de produccion.
+
+=====================================================
+Archivo de resultados: C:\Users\Carl0\Desktop\Datra\GESTOR DE TICKETS\Desarrollo\GestorTicketsDatra\gestor-tickets-datra\scripts\e2e-smoke-results.txt
+=====================================================
