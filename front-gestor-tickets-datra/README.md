@@ -19,7 +19,7 @@ Versión **2.0.0** está completamente operativa en **Vercel Cloud** con prepara
 - ✅ Creación, edición y seguimiento de tickets
 - ✅ Ciclo de vida completo: OPEN → RESOLVED → CLOSED
 - ✅ Estados transitorios: CANCELLED
-- ✅ Importación automática desde LibreNMS
+- ✅ Alertas automáticas desde LibreNMS
 - ✅ Asignación por roles y permisos
 
 ### 2. **Integración con Monitoreo (LibreNMS)**
@@ -27,7 +27,7 @@ Versión **2.0.0** está completamente operativa en **Vercel Cloud** con prepara
 - ✅ Polling automático cada 60 segundos
 - ✅ Alertas detalladas por dispositivo
 - ✅ Historial de alertas resueltas
-- ✅ Conversión automática a tickets
+- ✅ Tickets creados manualmente por usuarios, librenms solo notifica
 
 ### 3. **Panel de Análisis (Dashboard)**
 - ✅ KPIs en tiempo real (tickets por estado, impacto)
@@ -110,7 +110,7 @@ Formik 2.4.9          → Gestión de formularios
 NestJS (REST API)     → Framework empresarial Node.js
 PostgreSQL            → Base de datos relacional
 JWT                   → Autenticación stateless
-TypeORM               → ORM para TypeScript
+Prisma ORM            → ORM para TypeScript
 ```
 
 ### Infraestructura
@@ -251,11 +251,8 @@ SSL: ✅ Automático
 | Documento | Ubicación | Contenido |
 |-----------|-----------|----------|
 | **README** | `/README.md` | Documentación técnica completa |
-| **Acta de Freeze** | `/Deploy/acta-freeze-v2.0.0.md` | Congelación de código |
-| **Deploy Guide** | `/Deploy/deploy.md` | Procedimiento de deployment |
-| **Plan Rollback** | `/PlanRollBack-Produccion.md` | Procedimiento de rollback |
 | **Ajustes Menores** | `/AjustesMenoresPendientes.md` | Technical debt tracking |
-| **README Módulos** | `/Docs/README-modules.md` | Detalle de cada módulo |
+
 
 ---
 
@@ -342,7 +339,6 @@ Next Review:    Marzo 2026
 
 ---
 
-<<<<<<< HEAD
 **Gestor de Tickets Datra — Solución Empresarial de Gestión de Incidentes** 🎫
 =======
 **🎉 El sistema de analytics está ahora completamente operativo y listo para proporcionar insights valiosos sobre la operación de soporte técnico de Datra.**
@@ -563,9 +559,6 @@ button:active { transform: scale(0.95); }
 ---
 
 **🎉 La experiencia de usuario ha sido completamente mejorada con un diseño moderno, consistente y profesional.**
-<<<<<<< HEAD
->>>>>>> 13196b07de3f1ffe27838c0b9d50c9cf6cb97433
-=======
 
 ---
 
@@ -851,4 +844,3 @@ AABB010101000 · Admin Datra
 ---
 
 **🎉 El dashboard ahora permite identificar visualmente alertas de LibreNMS con un indicador rojo distintivo, mejorando la claridad operacional.**
->>>>>>> ad8d8603edbe7cc25f06d85e62ab8835a91690c4

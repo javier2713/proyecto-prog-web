@@ -227,6 +227,14 @@ npm run start  # Desarrollo
 npm run build && npm run start:prod  # Producción
 ```
 
+### Smoke Test API
+```bash
+cd gestor-tickets-datra
+npx ts-node scripts/api-e2e-smoke.ts
+```
+
+El resumen se guarda en `gestor-tickets-datra/scripts/e2e-smoke-results.txt`.
+
 Ver README específico de cada carpeta para instrucciones completas.
 
 ---

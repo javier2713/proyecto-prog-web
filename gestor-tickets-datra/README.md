@@ -349,6 +349,26 @@ npm run prisma:studio
 
 ---
 
+## 🧪 Smoke Test API (E2E)
+
+```bash
+npx ts-node scripts/api-e2e-smoke.ts
+```
+
+Variables opcionales:
+
+```env
+API_BASE_URL=http://localhost:3000
+FRONT_URL=http://localhost:4173
+ADMIN_EMAIL=admin@datra.mx
+ADMIN_PASSWORD=keyAdmin01
+LIBRENMS_TOKEN=super-token-largo-y-unico
+```
+
+El resumen se guarda en `scripts/e2e-smoke-results.txt`.
+
+---
+
 ## 🔧 Instalación y Ejecución del Frontend
 
 ### 1️⃣ Requisitos Previos
@@ -404,22 +424,6 @@ npm run build
 ```
 
 ---
-
-Excelente, aquí hiciste justo lo correcto: **traer el Prisma real y confrontarlo con la documentación**.
-Ahora vamos a **alinear la sección de Diagrama Entidad–Relación al 100% con v2.0.0**, sin restos conceptuales de versiones anteriores.
-
-Abajo te dejo **la sección completa ya corregida**, lista para **reemplazar íntegramente** la que tienes ahora.
-👉 Está coherente con:
-
-* Prisma v2.0.0 (tal cual lo pegaste)
-* Dominio congelado
-* Sin soft delete ficticio
-* Sin estados inexistentes
-* Sin ClientType, sin eliminaciones, sin snapshots falsos
-* Con ServiceContract y LibreNmsAlert correctamente incorporados
-
----
-
 ## 📊 Diagrama Entidad–Relación (Base de Datos)
 
 La base de datos del **Gestor de Tickets DATRA v2.0.0** está diseñada para soportar operación real con **auditoría estricta**, **control de roles**, **dominio cerrado** y **trazabilidad completa**, sin eliminaciones físicas ni mutaciones implícitas.
