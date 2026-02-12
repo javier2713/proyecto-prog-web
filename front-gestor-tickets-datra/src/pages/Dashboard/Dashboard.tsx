@@ -6,7 +6,7 @@ import { useAuth } from '@/auth/useAuth';
 import { getTickets } from '@/api/tickets.api';
 
 import type { Ticket } from '@/types/ticket-types/ticket.types';
-import { TicketStatus, ImpactLevel } from '@/types/enums';
+import { TicketStatus, ImpactLevel, TicketSource } from '@/types/enums';
 
 import './Dashboard.css';
 import vacio from '@/assets/vacio.png';
@@ -294,8 +294,16 @@ export default function Dashboard() {
                     <div>
                       <strong>{ticket.code}</strong>
                       <div className="text-muted small">
-                        {ticket.client?.rfc || '-'} ·{' '}
-                        {ticket.createdBy?.name ?? 'Sistema'}
+                        {ticket.source === TicketSource.LIBRENMS ? (
+                          <span className="librenms-indicator">
+                            <span className="librenms-badge">LibreNMS</span>
+                          </span>
+                        ) : (
+                          <>
+                            {ticket.client?.rfc || '-'} ·{' '}
+                            {ticket.createdBy?.name ?? 'Sistema'}
+                          </>
+                        )}
                       </div>
                     </div>
 
