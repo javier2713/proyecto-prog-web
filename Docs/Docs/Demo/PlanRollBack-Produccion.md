@@ -1,6 +1,3 @@
-Perfecto. A continuación te entrego la **VERSIÓN FINAL, REAL, COMPLETA Y PROFESIONAL** del **PLAN DE ROLLBACK DE PRODUCCIÓN**, **totalmente integrado**, coherente, sin repeticiones innecesarias y **listo para copiar y pegar** tal cual en tu documentación de auditoría / producción.
-
-Está escrito **a nivel ingeniería**, usable como **manual operativo** y defendible ante revisión técnica.
 
 ---
 
