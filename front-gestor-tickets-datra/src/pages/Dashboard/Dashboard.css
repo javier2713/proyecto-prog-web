@@ -155,6 +155,16 @@
   background: #ffffffcc;
   padding: 4px;
 }
+
+/* ==========================
+   IMAGEN DASHBOARD
+========================== */
+
+.dashboard-img {
+  height: 50px;
+  width: auto;
+}
+
 /* ==========================
    FILTROS DESPLEGABLES
 ========================== */

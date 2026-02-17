@@ -139,7 +139,8 @@ export default function Dashboard() {
         <img 
           src={dashboardImg} 
           alt="Dashboard" 
-          style={{ height: '50px', width: 'auto' }}
+          className="dashboard-img"
+
         />
       </div>
 
