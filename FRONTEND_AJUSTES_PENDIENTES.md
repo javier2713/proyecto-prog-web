@@ -1,3 +1,4 @@
+
 ---
 
 # 🔧 Ajustes Menores Pendientes — Frontend v2.0.0
