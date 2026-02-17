@@ -119,27 +119,23 @@
 }
 
 /* ==========================
-   COLORES POR IMPACTO
+   COLORES POR ESTADO
 ========================== */
 
-.dashboard-row[data-impact='LOW'] {
+.dashboard-row[data-status='OPEN'] {
+  background-color: rgba(220, 53, 69, 0.12);
+}
+
+.dashboard-row[data-status='RESOLVED'] {
+  background-color: rgba(255, 193, 7, 0.12);
+}
+
+.dashboard-row[data-status='CLOSED'] {
+  background-color: rgba(25, 135, 84, 0.12);
+}
+
+.dashboard-row[data-status='CANCELLED'] {
   background-color: rgba(108, 117, 125, 0.12);
-}
-
-.dashboard-row[data-impact='MEDIUM'] {
-  background-color: rgba(13, 202, 240, 0.15);
-}
-
-.dashboard-row[data-impact='HIGH'] {
-  background-color: rgba(255, 193, 7, 0.18);
-}
-
-.dashboard-row[data-impact='CRITICAL'] {
-  background-color: rgba(220, 53, 69, 0.15);
-}
-
-.dashboard-row[data-impact='INFO'] {
-  background-color: rgba(13, 110, 253, 0.12);
 }
 
 .dashboard-row.selected {

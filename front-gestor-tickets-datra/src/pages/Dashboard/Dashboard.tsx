@@ -17,16 +17,16 @@ import dashboardImg from '@/assets/dashboard.png';
 ============================= */
 
 const STATUS_VARIANTS: Record<TicketStatus, string> = {
-  OPEN: 'secondary',
-  RESOLVED: 'success',
-  CLOSED: 'dark',
-  CANCELLED: 'danger',
+  OPEN: 'danger',
+  RESOLVED: 'warning',
+  CLOSED: 'success',
+  CANCELLED: 'secondary',
 };
 
 const IMPACT_VARIANTS: Record<ImpactLevel, string> = {
-  LOW: 'secondary',
+  LOW: 'warning',
   MEDIUM: 'info',
-  HIGH: 'warning',
+  HIGH: 'danger',
   CRITICAL: 'danger',
   INFO: 'primary',
 };
@@ -287,7 +287,7 @@ export default function Dashboard() {
                   <div
                     key={ticket.id}
                     className="dashboard-row"
-                    data-impact={ticket.impactLevel || undefined}
+                    data-status={ticket.status || undefined}
                     onClick={() =>
                       navigate(`/tickets/${ticket.id}`)
                     }

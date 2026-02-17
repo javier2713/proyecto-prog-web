@@ -109,6 +109,30 @@ export default function History() {
     [tickets],
   );
 
+  /* =============================
+     HELPERS
+  ============================== */
+
+  const getStatusForEvent = (event: TicketHistory, index: number): TicketStatus | null => {
+    // Si tiene toStatus, úsalo
+    if (event.toStatus) return event.toStatus;
+    
+    // Si tiene fromStatus, úsalo
+    if (event.fromStatus) return event.fromStatus;
+    
+    // Si no tiene ninguno, busca el último estado conocido del mismo ticket
+    // Buscar hacia adelante (índices mayores) porque history está ordenado desc
+    for (let i = index + 1; i < history.length; i++) {
+      const prevEvent = history[i];
+      if (prevEvent.ticketId === event.ticketId) {
+        if (prevEvent.toStatus) return prevEvent.toStatus;
+        if (prevEvent.fromStatus) return prevEvent.fromStatus;
+      }
+    }
+    
+    return null;
+  };
+
   const allSelected =
     allTicketIds.length > 0 &&
     allTicketIds.every(id => selectedTicketIds.includes(id));
@@ -210,14 +234,15 @@ export default function History() {
     autoTable(doc, {
       startY: 22,
       head: [['Fecha', 'Ticket', 'RFC', 'Evento', 'Estado', 'Usuario']],
-      body: history.map(h => {
+      body: history.map((h, index) => {
         let statusText = '-';
         if (h.fromStatus && h.toStatus) {
-          statusText = `${STATUS_LABELS[h.fromStatus]} → ${STATUS_LABELS[h.toStatus]}`;
-        } else if (h.toStatus) {
-          statusText = STATUS_LABELS[h.toStatus];
-        } else if (h.fromStatus) {
-          statusText = STATUS_LABELS[h.fromStatus];
+          statusText = `${STATUS_LABELS[h.fromStatus]} a ${STATUS_LABELS[h.toStatus]}`;
+        } else {
+          const currentStatus = getStatusForEvent(h, index);
+          if (currentStatus) {
+            statusText = STATUS_LABELS[currentStatus];
+          }
         }
         
         return [
@@ -370,7 +395,11 @@ export default function History() {
                 </p>
               )}
 
-              {selectedHistory.map(item => (
+              {selectedHistory.map(item => {
+                const historyIndex = history.findIndex(h => h.id === item.id);
+                const currentStatus = getStatusForEvent(item, historyIndex);
+                
+                return (
                 <div key={item.id} className="history-item mb-4">
                   <div className="d-flex justify-content-between">
                     <strong>
@@ -380,15 +409,23 @@ export default function History() {
                     <small>{formatDate(item.createdAt)}</small>
                   </div>
 
-                  {item.fromStatus && item.toStatus && (
+                  {currentStatus && (
                     <div className="status-diff">
-                      <span className="from">
-                        {STATUS_LABELS[item.fromStatus]}
-                      </span>
-                      <span className="arrow">→</span>
-                      <span className="to">
-                        {STATUS_LABELS[item.toStatus]}
-                      </span>
+                      {item.fromStatus && item.toStatus ? (
+                        <>
+                          <span className="from">
+                            {STATUS_LABELS[item.fromStatus]}
+                          </span>
+                          <span className="arrow">→</span>
+                          <span className="to">
+                            {STATUS_LABELS[item.toStatus]}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="to">
+                          {STATUS_LABELS[currentStatus]}
+                        </span>
+                      )}
                     </div>
                   )}
 
@@ -400,7 +437,8 @@ export default function History() {
 
                   {renderMetadata(item.metadata)}
                 </div>
-              ))}
+              );
+              })}
             </Card.Body>
           </Card>
         </Col>
