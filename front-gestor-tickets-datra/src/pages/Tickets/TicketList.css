@@ -11,6 +11,10 @@
 /* ==========================
    HEADER
 ========================== */
+.tickets-header-img {
+  height: 50px;
+  width: auto;
+}
 
 .ticket-list-header {
   display: flex;
@@ -99,7 +103,9 @@
   outline: 2px dashed rgba(245, 158, 11, 0.5);
   outline-offset: -2px;
 }
-
+.clickable-row {
+  cursor: pointer;
+}
 /* ==========================
    BADGES
 ========================== */

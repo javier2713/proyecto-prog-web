@@ -110,7 +110,7 @@ export default function TicketList() {
         <img
           src={ticketsImg}
           alt="Tickets"
-          style={{ height: '50px', width: 'auto' }}
+          className="tickets-header-img"
         />
       </div>
 
@@ -226,7 +226,7 @@ export default function TicketList() {
               <tr 
                 key={ticket.id}
                 onClick={() => navigate(`/tickets/${ticket.id}`)}
-                style={{ cursor: 'pointer' }}
+                className="clickable-row"
               >
                 <td>
                   <strong>{ticket.code}</strong>

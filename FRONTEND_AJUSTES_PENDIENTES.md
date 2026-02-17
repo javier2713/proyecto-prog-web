@@ -1,3 +1,5 @@
+---
+
 # 🔧 Ajustes Menores Pendientes — Frontend v2.0.0
 
 > **Documento de Seguimiento de Problemas Técnicos**  
@@ -505,3 +507,5 @@ Select de rol sin etiqueta accesible.
 **Última actualización:** 12 de Febrero 2026  
 **Versión del Proyecto:** v2.0.0  
 **Responsable:** Equipo de Desarrollo Datra
+
+---

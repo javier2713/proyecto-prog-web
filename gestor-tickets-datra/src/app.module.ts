@@ -13,10 +13,17 @@ import { ServiceContractModule } from './service-contract/service-contract.modul
 import { TicketHistoryModule } from './tickethistory/ticket-history.module';
 import { AdminImportClientsModule } from './admin-import-clients/admin-import-clients.module';
 import { LibreNmsModule } from './libre-nms/libre-nms.module';
+import { HealthModule } from './health/health.module';
+import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath:
+        process.env.NODE_ENV === 'production' ? '.env.production' : '.env',
+    }),
+    PrismaModule, // ← Agregado: Incluye DbConnectionService validación
     AuthModule,
     UserModule,
     ClientsModule,
@@ -25,6 +32,7 @@ import { LibreNmsModule } from './libre-nms/libre-nms.module';
     TicketHistoryModule,
     AdminImportClientsModule,
     LibreNmsModule,
+    HealthModule, // ← Agregado: Endpoints de salud
   ],
 
   providers: [
